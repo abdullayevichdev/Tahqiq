@@ -3,26 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Tahqiq — evidence-based analysis of Uzbek and global politics, political speeches and history." />
+    <meta name="theme-color" content="#0f172a" />
     <title>Tahqiq - Political Analysis & Insight</title>
-    <script>
-      // Silence Vite WebSocket connection errors in this environment
-      const originalConsoleError = console.error;
-      console.error = (...args) => {
-        if (typeof args[0] === 'string' && (args[0].includes('[vite] failed to connect to websocket') || args[0].includes('WebSocket closed without opened'))) {
-          return;
-        }
-        originalConsoleError.apply(console, args);
-      };
-      window.addEventListener('unhandledrejection', (event) => {
-        if (event.reason && event.reason.message && event.reason.message.includes('WebSocket closed without opened')) {
-          event.preventDefault();
-        }
-      });
-    </script>
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

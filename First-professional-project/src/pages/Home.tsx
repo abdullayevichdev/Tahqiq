@@ -7,6 +7,7 @@ import { ArrowRight, Youtube, BookOpen, MessageSquare, Lock } from 'lucide-react
 import { ContentItem, User } from '../types';
 import { PageWrapper } from '../components/PageWrapper';
 import { db, collection, query, orderBy, onSnapshot } from '../lib/firebase';
+import { toast } from 'react-hot-toast';
 import { FALLBACK_ARTICLES } from '../fallbackData';
 
 const HERO_SLIDES = [
@@ -251,9 +252,13 @@ export const Home: React.FC<HomeProps> = ({ user }) => {
         setSubscribed(true);
         setEmail('');
         setTimeout(() => setSubscribed(false), 5000);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || 'Subscription failed. Please try again.');
       }
     } catch (err) {
       console.error(err);
+      toast.error('Network error. Please try again.');
     }
   };
 

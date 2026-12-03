@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { Send, Image as ImageIcon, Video, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
 import { PageWrapper } from '../components/PageWrapper';
 import { User } from '../types';
+import { apiFetch } from '../lib/api';
 
 interface SubmitArticleProps {
   user: User | null;
@@ -66,9 +67,8 @@ export const SubmitArticle: React.FC<SubmitArticleProps> = ({ user }) => {
     };
 
     try {
-       const res = await fetch('/api/submissions', {
+      const res = await apiFetch('/api/submissions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
 
@@ -77,7 +77,7 @@ export const SubmitArticle: React.FC<SubmitArticleProps> = ({ user }) => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
         setTimeout(() => navigate('/profile'), 3000);
       } else {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         throw new Error(data.error || 'Failed to submit article');
       }
     } catch (err: any) {

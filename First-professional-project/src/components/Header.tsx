@@ -62,26 +62,32 @@ export const Header: React.FC<HeaderProps> = ({ user, onLogout, onLoginSuccess }
 
   // Debounced search
   React.useEffect(() => {
+    const controller = new AbortController();
     const delayDebounceFn = setTimeout(async () => {
       if (searchQuery.trim().length >= 2) {
         setIsSearching(true);
         try {
-          const res = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}`);
+          const res = await fetch(`/api/search?q=${encodeURIComponent(searchQuery.trim())}`, { signal: controller.signal });
           if (res.ok) {
             const data = await res.json();
-            setSearchResults(data);
+            if (Array.isArray(data)) setSearchResults(data);
           }
-        } catch (err) {
-          console.error(err);
+        } catch (err: any) {
+          if (err?.name !== 'AbortError') console.error(err);
         } finally {
-          setIsSearching(false);
+          if (!controller.signal.aborted) setIsSearching(false);
         }
       } else {
         setSearchResults([]);
       }
     }, 300);
 
-    return () => clearTimeout(delayDebounceFn);
+    // Cancel the pending/in-flight request when the query changes, so an older,
+    // slower response can never overwrite newer results.
+    return () => {
+      clearTimeout(delayDebounceFn);
+      controller.abort();
+    };
   }, [searchQuery]);
 
   const changeLanguage = (lng: string) => {

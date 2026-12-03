@@ -9,6 +9,7 @@ import { PageWrapper } from '../components/PageWrapper';
 import { db, doc, onSnapshot } from '../lib/firebase';
 import { AuthModal } from '../components/AuthModal';
 import { FALLBACK_ARTICLES } from '../fallbackData';
+import { apiFetch } from '../lib/api';
 
 interface ArticleProps {
   user: User | null;
@@ -26,6 +27,7 @@ export const Article: React.FC<ArticleProps> = ({ user }) => {
 
   useEffect(() => {
     if (!id) return;
+    setItem(null);
 
     if (!db) {
       const fallback = FALLBACK_ARTICLES.find(f => f.id === id);
@@ -63,9 +65,7 @@ export const Article: React.FC<ArticleProps> = ({ user }) => {
   }, [id]);
 
   useEffect(() => {
-    if (user && user.saved_articles && id) {
-      setIsSaved(user.saved_articles.includes(id));
-    }
+    setIsSaved(!!(user && id && user.saved_articles?.includes(id)));
   }, [user, id]);
 
   const handleShare = async () => {
@@ -94,14 +94,15 @@ export const Article: React.FC<ArticleProps> = ({ user }) => {
     }
 
     try {
-      const res = await fetch('/api/user/save-article', {
+      const res = await apiFetch('/api/user/save-article', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ articleId: id }),
       });
       if (res.ok) {
         const data = await res.json();
-        setIsSaved(data.saved_articles.includes(id));
+        setIsSaved(Array.isArray(data.saved_articles) && data.saved_articles.includes(id));
+        // Refresh the logged-in user so the saved list stays in sync across pages
+        window.postMessage({ type: 'OAUTH_AUTH_SUCCESS' }, window.location.origin);
       }
     } catch (err) {
       console.error("Failed to save article:", err);
@@ -123,7 +124,9 @@ export const Article: React.FC<ArticleProps> = ({ user }) => {
   const body = item.body_en || item.body_uz || item.body_ru || '';
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString(i18n.language === 'uz' ? 'uz-UZ' : i18n.language === 'ru' ? 'ru-RU' : 'en-US', { 
+    const date = dateStr ? new Date(dateStr) : null;
+    if (!date || isNaN(date.getTime())) return '';
+    return date.toLocaleDateString(i18n.language === 'uz' ? 'uz-UZ' : i18n.language === 'ru' ? 'ru-RU' : 'en-US', { 
       month: 'long', 
       day: 'numeric', 
       year: 'numeric' 

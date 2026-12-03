@@ -5,6 +5,7 @@ import { X, Loader2 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { signInWithGoogle, signInWithApple } from '../lib/firebase';
+import { apiFetch, setAuthToken } from '../lib/api';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 
@@ -43,21 +44,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       const result = await signInWithGoogle();
       const user = result.user;
       
-      const res = await fetch('/api/auth/google', {
+      const idToken = await user.getIdToken();
+
+      const res = await apiFetch('/api/auth/google', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          uid: user.uid,
-          email: user.email,
+          idToken,
           name: user.displayName,
           picture: user.photoURL
         })
       });
       
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         if (data.token) {
-          localStorage.setItem('auth_token', data.token);
+          setAuthToken(data.token);
         }
         toast.success(t('auth.welcome_back') || 'Successfully logged in!');
         onSuccess(data.user);
@@ -88,21 +89,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       const result = await signInWithApple();
       const user = result.user;
       
-      const res = await fetch('/api/auth/apple', {
+      const idToken = await user.getIdToken();
+
+      const res = await apiFetch('/api/auth/apple', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          uid: user.uid,
-          email: user.email || `${user.uid}@apple.com`,
+          idToken,
           name: user.displayName || 'Apple User',
           picture: user.photoURL || ''
         })
       });
       
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         if (data.token) {
-          localStorage.setItem('auth_token', data.token);
+          setAuthToken(data.token);
         }
         toast.success(t('auth.welcome_back') || 'Successfully logged in!');
         onSuccess(data.user);

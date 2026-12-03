@@ -5,6 +5,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { User, Calendar, Phone, Mail, Edit3, Shield, Clock, Bell, Check, Eye, Bookmark, FileText, CheckCircle, XCircle, LogOut } from 'lucide-react';
 import { User as UserType, Notification, ContentItem, ArticleSubmission } from '../types';
 import { PageWrapper } from '../components/PageWrapper';
+import { apiFetch } from '../lib/api';
 
 interface ProfileProps {
   user: UserType | null;
@@ -21,48 +22,51 @@ export const Profile: React.FC<ProfileProps> = ({ user, onLogout }) => {
   const [loadingSubmissions, setLoadingSubmissions] = useState(false);
 
   useEffect(() => {
-    let eventSource: EventSource | null = null;
+    if (!user) return;
+    let cancelled = false;
 
-    if (user) {
-      eventSource = new EventSource('/api/user/stream', { withCredentials: true });
-      
-      eventSource.addEventListener('notifications', (e) => {
-        const data = JSON.parse(e.data);
-        if (Array.isArray(data)) setNotifications(data);
-      });
-
-      eventSource.addEventListener('submissions', (e) => {
-        const data = JSON.parse(e.data);
-        if (Array.isArray(data)) setSubmissions(data);
-      });
-
-      eventSource.onerror = (err) => {
-        console.error("SSE user stream error", err);
-      };
-
-      setLoadingSaved(true);
-      fetch('/api/user/saved-articles', { credentials: 'include' })
-        .then(res => res.json())
-        .then(data => {
-          if (Array.isArray(data)) setSavedArticles(data);
-        })
-        .finally(() => setLoadingSaved(false));
-
-      setLoadingSubmissions(true);
-      fetch('/api/user/submissions', { credentials: 'include' })
-        .then(res => res.json())
-        .then(data => {
-          if (Array.isArray(data)) setSubmissions(data);
-        })
-        .finally(() => setLoadingSubmissions(false));
-    }
-
-    return () => {
-      if (eventSource) {
-        eventSource.close();
+    // Notifications and submission statuses are refreshed periodically.
+    // (A long-lived event stream does not work on serverless hosting like Vercel.)
+    const loadLive = async () => {
+      try {
+        const [notifRes, subRes] = await Promise.all([
+          apiFetch('/api/user/notifications'),
+          apiFetch('/api/user/submissions'),
+        ]);
+        if (cancelled) return;
+        if (notifRes.ok) {
+          const data = await notifRes.json();
+          if (!cancelled && Array.isArray(data)) setNotifications(data);
+        }
+        if (subRes.ok) {
+          const data = await subRes.json();
+          if (!cancelled && Array.isArray(data)) setSubmissions(data);
+        }
+      } catch (err) {
+        console.error('Failed to refresh profile data', err);
       }
     };
-  }, [user]);
+
+    setLoadingSubmissions(true);
+    loadLive().finally(() => !cancelled && setLoadingSubmissions(false));
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') loadLive();
+    }, 30000);
+
+    setLoadingSaved(true);
+    apiFetch('/api/user/saved-articles')
+      .then(res => (res.ok ? res.json() : []))
+      .then(data => {
+        if (!cancelled && Array.isArray(data)) setSavedArticles(data);
+      })
+      .catch(err => console.error('Failed to load saved articles', err))
+      .finally(() => !cancelled && setLoadingSaved(false));
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [user?.id]);
 
   const getTitle = (item: ContentItem) => {
     return item.title_en || item.title_uz || item.title_ru || '';
@@ -70,7 +74,7 @@ export const Profile: React.FC<ProfileProps> = ({ user, onLogout }) => {
 
   const handleDismiss = async (id: string) => {
     try {
-      await fetch(`/api/notifications/${id}/dismiss`, { method: 'POST', credentials: 'include' });
+      await apiFetch(`/api/notifications/${id}/dismiss`, { method: 'POST' });
       setNotifications(prev => prev.filter(n => n.id !== id));
     } catch (err) {
       console.error(err);
@@ -112,7 +116,7 @@ export const Profile: React.FC<ProfileProps> = ({ user, onLogout }) => {
             
             <div className="relative shrink-0 z-10">
               <div className="w-24 h-24 sm:w-40 sm:h-40 rounded-full overflow-hidden border-4 border-white dark:border-[#141414] shadow-xl bg-gray-50 dark:bg-white/5 flex items-center justify-center text-3xl sm:text-4xl font-serif font-bold text-gold">
-                {user.name.charAt(0).toUpperCase()}
+                {(user.name || "?").charAt(0).toUpperCase()}
               </div>
             </div>
             

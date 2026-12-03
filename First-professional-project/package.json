@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "tahqiq",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -7,7 +7,7 @@
     "dev": "tsx api/index.ts",
     "build": "vite build",
     "vercel-build": "vite build",
-    "start": "node api/index.ts",
+    "start": "NODE_ENV=production tsx api/index.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit"

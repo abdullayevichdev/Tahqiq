@@ -7,8 +7,7 @@ import autoTable from 'jspdf-autotable';
 import { useTranslation } from 'react-i18next';
 import { PageWrapper } from '../components/PageWrapper';
 import { ContentItem, ArticleSubmission, User as UserType } from '../types';
-import { ADMIN_EMAILS } from '../constants';
-import { db, collection, onSnapshot, query, orderBy, limit } from '../lib/firebase';
+import { apiFetch } from '../lib/api';
 
 const parseDate = (dateInput: any) => {
   if (!dateInput) return new Date();
@@ -61,15 +60,10 @@ interface AdminActivity {
 export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [pin, setPin] = useState('');
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (user && user.email && ADMIN_EMAILS.includes(user.email)) {
-      setIsAuthenticated(true);
-    }
-  }, [user]);
+  // Admin rights are decided by the server (verified Google/Apple email on the
+  // whitelist). The page only mirrors that decision; every /api/admin call is
+  // checked again on the server.
+  const isAuthenticated = user?.role === 'admin';
 
   const [activeTab, setActiveTab] = useState<'users' | 'activity' | 'departed' | 'content' | 'newsletter' | 'messages' | 'submissions'>('users');
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -106,116 +100,42 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
   });
 
 
+  const fetchData = async () => {
+    const load = async (url: string) => {
+      const res = await apiFetch(url);
+      if (!res.ok) throw new Error(`${url} -> ${res.status}`);
+      return res.json();
+    };
+    const results = await Promise.allSettled([
+      load('/api/admin/users'),
+      load('/api/admin/activity'),
+      load('/api/admin/content'),
+      load('/api/admin/newsletter'),
+      load('/api/admin/messages'),
+      load('/api/admin/submissions'),
+    ]);
+    const [u, a, c, n, m, sub] = results;
+    if (u.status === 'fulfilled' && Array.isArray(u.value)) setUsers(u.value);
+    if (a.status === 'fulfilled' && Array.isArray(a.value)) setActivity(a.value);
+    if (c.status === 'fulfilled' && Array.isArray(c.value)) setContentList(c.value);
+    if (n.status === 'fulfilled' && Array.isArray(n.value)) setSubscribers(n.value);
+    if (m.status === 'fulfilled' && Array.isArray(m.value)) setMessages(m.value);
+    if (sub.status === 'fulfilled' && Array.isArray(sub.value)) setSubmissions(sub.value);
+    results.forEach(r => r.status === 'rejected' && console.error('Admin data load failed:', r.reason));
+  };
+
   useEffect(() => {
-    if (isAuthenticated && db) {
-      setLoading(true);
-      
-      // Real-time Users
-      const unsubUsers = onSnapshot(collection(db, "users"), (snap) => {
-        const userData = snap.docs.map(d => {
-          const data = d.data();
-          // Filter out passwords
-          const { password, ...safeData } = data;
-          return {
-            id: d.id,
-            ...safeData,
-            last_login: data.last_login?.toDate ? data.last_login.toDate().toISOString() : data.last_login || null,
-            created_at: data.created_at?.toDate ? data.created_at.toDate().toISOString() : data.created_at || null
-          } as AdminUser;
-        });
-        setUsers(userData);
-        setLoading(false);
-      }, (err) => {
-        console.error("Users subscribe error:", err);
-        setLoading(false);
-      });
-
-      // Real-time Activity
-      const activityQuery = query(collection(db, "activity"), orderBy("timestamp", "desc"), limit(100));
-      const unsubActivity = onSnapshot(activityQuery, (snap) => {
-        const activityData = snap.docs.map(d => {
-          const data = d.data();
-          return {
-            id: d.id as any,
-            ...data,
-            timestamp: data.timestamp?.toDate ? data.timestamp.toDate().toISOString() : data.timestamp || null
-          } as AdminActivity;
-        });
-        setActivity(activityData);
-      });
-
-      // Real-time Content
-      const unsubContent = onSnapshot(collection(db, "content"), (snap) => {
-        const contentData = snap.docs.map(d => {
-          const data = d.data();
-          return {
-            id: d.id,
-            ...data,
-            created_at: data.created_at?.toDate ? data.created_at.toDate().toISOString() : data.created_at || null
-          } as ContentItem;
-        });
-        setContentList(contentData);
-      });
-
-      // Real-time Subscribers
-      const unsubNewsletter = onSnapshot(collection(db, "newsletter"), (snap) => {
-        setSubscribers(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      });
-
-      // Real-time Messages
-      const unsubMessages = onSnapshot(collection(db, "messages"), (snap) => {
-        setMessages(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      });
-
-      // Real-time Submissions
-      const unsubSubmissions = onSnapshot(collection(db, "submissions"), (snap) => {
-        setSubmissions(snap.docs.map(d => ({ id: d.id, ...d.data() } as ArticleSubmission)));
-      });
-
-      return () => {
-        unsubUsers();
-        unsubActivity();
-        unsubContent();
-        unsubNewsletter();
-        unsubMessages();
-        unsubSubmissions();
-      };
-    }
+    if (!isAuthenticated) return;
+    setLoading(true);
+    fetchData().finally(() => setLoading(false));
+    // Keep the dashboard reasonably fresh without a permanent connection
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') fetchData();
+    }, 20000);
+    return () => clearInterval(timer);
   }, [isAuthenticated]);
 
-  const fetchData = async () => {
-    // Real-time listeners automatically sync data.
-  };
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    try {
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: pin })
-      });
-      
-      if (res.ok) {
-        setIsAuthenticated(true);
-        fetchData();
-      } else {
-        setError(t('admin.invalid_code'));
-      }
-    } catch (err) {
-      setError(t('admin.login_failed'));
-    }
-  };
-
-  const handleLogout = async () => {
-    try {
-      await fetch('/api/admin/logout', { method: 'POST', credentials: 'include' });
-    } catch (err) {
-      console.error('Logout failed', err);
-    }
-    setIsAuthenticated(false);
+  const handleLogout = () => {
     navigate('/');
   };
 
@@ -223,10 +143,8 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
     if (!selectedUser || !messageText) return;
     
     try {
-      const res = await fetch('/api/admin/message', {
+      const res = await apiFetch('/api/admin/message', {
         method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId: selectedUser.id, message: messageText, userName: selectedUser.name })
       });
       
@@ -235,7 +153,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
         setMessageText('');
         setSelectedUser(null);
         // Refresh messages after sending
-        const msgRes = await fetch('/api/admin/messages', { credentials: 'include' });
+        const msgRes = await apiFetch('/api/admin/messages');
         if (msgRes.ok) setMessages(await msgRes.json());
       } else {
         alert(t('admin.msg_failed'));
@@ -249,10 +167,8 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/content', {
+      const res = await apiFetch('/api/admin/content', {
         method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(contentForm)
       });
       
@@ -289,9 +205,8 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
   const handleDeleteContent = async (id: string) => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/content/${id}`, {
-        method: 'DELETE',
-        credentials: 'include'
+      const res = await apiFetch(`/api/admin/content/${id}`, {
+        method: 'DELETE'
       });
       
       if (res.ok) {
@@ -310,10 +225,8 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
   const handleUpdateSubmission = async (id: string, status: 'accepted' | 'rejected') => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/submissions/${id}`, {
+      const res = await apiFetch(`/api/admin/submissions/${id}`, {
         method: 'PATCH',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status, admin_feedback: feedbackText })
       });
       
@@ -335,9 +248,8 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
   const handleDeleteSubmission = async (id: string) => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/submissions/${id}`, {
-        method: 'DELETE',
-        credentials: 'include'
+      const res = await apiFetch(`/api/admin/submissions/${id}`, {
+        method: 'DELETE'
       });
       
       if (res.ok) {
@@ -410,36 +322,25 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
         <motion.div 
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="bg-white p-8 rounded-lg shadow-2xl w-full max-w-md"
+          className="bg-white p-8 rounded-lg shadow-2xl w-full max-w-md text-center"
         >
           <div className="flex justify-center mb-6">
             <div className="w-16 h-16 bg-navy rounded-full flex items-center justify-center">
               <Lock className="text-gold" size={32} />
             </div>
           </div>
-          <h2 className="text-2xl font-serif font-bold text-center text-navy mb-2">{t('admin.access')}</h2>
-          <p className="text-center text-gray-500 mb-8 text-sm">{t('admin.enter_code')}</p>
-          
-          <form onSubmit={handleLogin} className="space-y-6">
-            <div>
-              <input
-                type="password"
-                value={pin}
-                onChange={(e) => setPin(e.target.value)}
-                className="w-full text-center text-2xl tracking-[0.5em] font-bold py-4 border-b-2 border-navy/20 focus:border-gold outline-none transition-colors"
-                placeholder="••••"
-                maxLength={4}
-                autoFocus
-              />
-            </div>
-            {error && <p className="text-red-500 text-center text-sm font-bold">{error}</p>}
-            <button 
-              type="submit"
-              className="w-full bg-navy text-white py-4 font-bold uppercase tracking-widest hover:bg-gold transition-colors duration-300"
-            >
-              {t('admin.unlock')}
-            </button>
-          </form>
+          <h2 className="text-2xl font-serif font-bold text-navy mb-2">{t('admin.access')}</h2>
+          <p className="text-gray-500 mb-8 text-sm">
+            {user
+              ? 'This account does not have admin access. Sign in with an authorised admin Google account.'
+              : 'Please sign in with an authorised admin Google account to open the admin panel.'}
+          </p>
+          <button
+            onClick={() => navigate('/')}
+            className="w-full bg-navy text-white py-4 font-bold uppercase tracking-widest hover:bg-gold transition-colors duration-300"
+          >
+            Back to home
+          </button>
         </motion.div>
       </PageWrapper>
     );

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { useTranslation } from 'react-i18next';
@@ -13,15 +13,22 @@ import { Category } from './pages/Category';
 import { About } from './pages/About';
 import { Contact } from './pages/Contact';
 import { Glossary } from './pages/Glossary';
-import { Admin } from './pages/Admin';
 import { Profile } from './pages/Profile';
 import { SubmitArticle } from './pages/SubmitArticle';
 import { Privacy } from './pages/Privacy';
 import { Terms } from './pages/Terms';
 import { User } from './types';
-import { auth, signInAnon } from './lib/firebase';
-import { signInAnonymously } from 'firebase/auth';
+import { logOut } from './lib/firebase';
+import { apiFetch, setAuthToken } from './lib/api';
 import { useSwipeNavigation } from './hooks/useSwipeNavigation';
+
+// The admin panel (and its PDF export library) is only downloaded when visited
+const Admin = lazy(() => import('./pages/Admin').then(m => ({ default: m.Admin })));
+const PageSpinner = () => (
+  <div className="min-h-[60vh] flex items-center justify-center">
+    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gold"></div>
+  </div>
+);
 
 function AnimatedRoutes({ user, onLogout }: { user: User | null, onLogout: () => void }) {
   const location = useLocation();
@@ -37,7 +44,7 @@ function AnimatedRoutes({ user, onLogout }: { user: User | null, onLogout: () =>
         <Route path="/about" element={<About />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/glossary" element={<Glossary />} />
-        <Route path="/admin" element={<Admin user={user} />} />
+        <Route path="/admin" element={<Suspense fallback={<PageSpinner />}><Admin user={user} /></Suspense>} />
         <Route path="/profile" element={<Profile user={user} onLogout={onLogout} />} />
         <Route path="/submit-article" element={<SubmitArticle user={user} />} />
         <Route path="/privacy" element={<Privacy />} />
@@ -51,12 +58,8 @@ function AnimatedRoutes({ user, onLogout }: { user: User | null, onLogout: () =>
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [firebaseConfigMissing, setFirebaseConfigMissing] = useState(false);
-
   useEffect(() => {
     document.documentElement.classList.remove('dark');
-    // We are now using firebase-applet-config.json
-    setFirebaseConfigMissing(false);
   }, []);
 
   const fetchUser = async () => {
@@ -64,27 +67,17 @@ export default function App() {
     const timeoutId = setTimeout(() => controller.abort(), 30000);
 
     try {
-      const token = localStorage.getItem('auth_token');
-      const headers: Record<string, string> = {
-        'Accept': 'application/json'
-      };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-
-      const res = await fetch('/api/auth/me', { 
-        credentials: 'include',
-        headers,
+      const res = await apiFetch('/api/auth/me', {
+        headers: { 'Accept': 'application/json' },
         signal: controller.signal
       });
-      clearTimeout(timeoutId);
       if (res.ok) {
         const data = await res.json();
         setUser(data);
       } else {
-        // If 401, maybe token expired, clear it
-        if (res.status === 401) {
-          localStorage.removeItem('auth_token');
+        // Session is missing or expired: clear the stored token
+        if (res.status === 401 || res.status === 403) {
+          setAuthToken(null);
         }
         setUser(null);
       }
@@ -96,23 +89,17 @@ export default function App() {
       }
       setUser(null);
     } finally {
+      clearTimeout(timeoutId);
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    const initAuth = async () => {
-      // Non-blocking anonymous sign-in
-      signInAnonymously(auth).catch(e => {
-        console.warn("Anonymous sign-in on frontend failed:", e);
-      });
-      await fetchUser();
-    };
-    
-    initAuth();
+    fetchUser();
 
+    // Pages (e.g. Article) announce a successful login so the user is reloaded
     const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'OAUTH_AUTH_SUCCESS') {
+      if (event.origin === window.location.origin && event.data?.type === 'OAUTH_AUTH_SUCCESS') {
         fetchUser();
       }
     };
@@ -122,20 +109,16 @@ export default function App() {
 
   const handleLogout = async () => {
     try {
-      const token = localStorage.getItem('auth_token');
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-      
-      await fetch('/api/auth/logout', { 
-        method: 'POST', 
-        credentials: 'include',
-        headers
-      });
+      await apiFetch('/api/auth/logout', { method: 'POST' });
     } catch (e) {
       console.error('Server logout error:', e);
     }
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('admin_token');
+    try {
+      await logOut();
+    } catch (e) {
+      console.error('Firebase sign-out error:', e);
+    }
+    setAuthToken(null);
     setUser(null);
   };
 
@@ -144,11 +127,6 @@ export default function App() {
       <Router>
         <Toaster position="top-right" />
         <div className="min-h-screen flex flex-col bg-white transition-colors duration-500">
-          {firebaseConfigMissing && import.meta.env.DEV && (
-            <div className="bg-amber-100 border-b border-amber-200 py-2 px-4 text-center text-amber-800 text-sm font-medium">
-              ⚠️ Firebase API kalitlari (VITE_FIREBASE_API_KEY) topilmadi. Settings menyusi orqali Environment Variables bo'limiga ularni kiriting.
-            </div>
-          )}
           <Header user={user} onLogout={handleLogout} onLoginSuccess={fetchUser} />
           <main className="flex-grow">
             {loading ? (
