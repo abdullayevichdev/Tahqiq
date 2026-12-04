@@ -239,7 +239,7 @@ export const SubmitArticle: React.FC<SubmitArticleProps> = ({ user }) => {
             <button
               type="submit"
               disabled={loading}
-              className="btn-premium px-12 py-4 flex items-center space-x-3"
+              className="btn-premium w-full sm:w-auto sm:px-12 py-4 flex items-center justify-center space-x-3 tracking-[0.2em]"
             >
               {loading ? (
                 <Loader2 size={20} className="animate-spin" />

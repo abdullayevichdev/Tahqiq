@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Lock, Users, Activity, FileText, Send, LogOut, Search, Download, Trash2, X, CheckCircle, XCircle, Eye, MessageSquare, Sparkles, Languages, Image as ImageIcon } from 'lucide-react';
+import { Lock, RefreshCw, Users, Activity, FileText, Send, LogOut, Search, Download, Trash2, X, CheckCircle, XCircle, Eye, MessageSquare, Sparkles, Languages, Image as ImageIcon } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { useTranslation } from 'react-i18next';
@@ -142,39 +142,92 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
   });
 
 
+  // Phones show each table row as a card; every cell needs its column name
+  // (see .admin-table in index.css). Runs after each render, tables are small.
+  useLayoutEffect(() => {
+    document.querySelectorAll<HTMLTableElement>('table.admin-table').forEach(table => {
+      const labels = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent?.trim() || '');
+      table.querySelectorAll('tbody tr').forEach(tr => {
+        Array.from(tr.children).forEach((td, i) => {
+          if (labels[i] !== undefined && td.getAttribute('data-label') !== labels[i]) td.setAttribute('data-label', labels[i]);
+        });
+      });
+    });
+  });
+
+  // Server error text, so the admin sees why something failed
+  const errorText = async (res: Response, fallback: string) => {
+    const data = await res.json().catch(() => ({} as any));
+    return data?.error || `${fallback} (${res.status})`;
+  };
+
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [syncError, setSyncError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const fetchingRef = useRef(false);
+
   const fetchData = async () => {
+    if (fetchingRef.current) return; // one refresh at a time
+    fetchingRef.current = true;
+    setRefreshing(true);
+    let sessionLost = false;
     const load = async (url: string) => {
       const res = await apiFetch(url);
+      if (res.status === 401 || res.status === 403) sessionLost = true;
       if (!res.ok) throw new Error(`${url} -> ${res.status}`);
       return res.json();
     };
-    const results = await Promise.allSettled([
-      load('/api/admin/users'),
-      load('/api/admin/activity'),
-      load('/api/admin/content'),
-      load('/api/admin/newsletter'),
-      load('/api/admin/messages'),
-      load('/api/admin/submissions'),
-    ]);
-    const [u, a, c, n, m, sub] = results;
-    if (u.status === 'fulfilled' && Array.isArray(u.value)) setUsers(u.value);
-    if (a.status === 'fulfilled' && Array.isArray(a.value)) setActivity(a.value);
-    if (c.status === 'fulfilled' && Array.isArray(c.value)) setContentList(c.value);
-    if (n.status === 'fulfilled' && Array.isArray(n.value)) setSubscribers(n.value);
-    if (m.status === 'fulfilled' && Array.isArray(m.value)) setMessages(m.value);
-    if (sub.status === 'fulfilled' && Array.isArray(sub.value)) setSubmissions(sub.value);
-    results.forEach(r => r.status === 'rejected' && console.error('Admin data load failed:', r.reason));
+    try {
+      const results = await Promise.allSettled([
+        load('/api/admin/users'),
+        load('/api/admin/activity'),
+        load('/api/admin/content'),
+        load('/api/admin/newsletter'),
+        load('/api/admin/messages'),
+        load('/api/admin/submissions'),
+      ]);
+      if (sessionLost) {
+        // The 12-hour admin session ended (or the password changed):
+        // reload the user so the login form comes back.
+        window.postMessage({ type: 'OAUTH_AUTH_SUCCESS' }, window.location.origin);
+        return;
+      }
+      const [u, a, c, n, m, sub] = results;
+      if (u.status === 'fulfilled' && Array.isArray(u.value)) setUsers(u.value);
+      if (a.status === 'fulfilled' && Array.isArray(a.value)) setActivity(a.value);
+      if (c.status === 'fulfilled' && Array.isArray(c.value)) setContentList(c.value);
+      if (n.status === 'fulfilled' && Array.isArray(n.value)) setSubscribers(n.value);
+      if (m.status === 'fulfilled' && Array.isArray(m.value)) setMessages(m.value);
+      if (sub.status === 'fulfilled' && Array.isArray(sub.value)) setSubmissions(sub.value);
+      const failed = results.filter(r => r.status === 'rejected');
+      failed.forEach(r => console.error('Admin data load failed:', (r as PromiseRejectedResult).reason));
+      setSyncError(failed.length > 0);
+      if (failed.length < results.length) setLastUpdated(new Date());
+    } finally {
+      fetchingRef.current = false;
+      setRefreshing(false);
+    }
   };
 
   useEffect(() => {
     if (!isAuthenticated) return;
     setLoading(true);
     fetchData().finally(() => setLoading(false));
-    // Keep the dashboard reasonably fresh without a permanent connection
-    const timer = setInterval(() => {
+    // Near real time: refresh every 10 s while the tab is visible, and at once
+    // when the admin comes back to the tab or the phone wakes up.
+    const refreshIfVisible = () => {
       if (document.visibilityState === 'visible') fetchData();
-    }, 20000);
-    return () => clearInterval(timer);
+    };
+    const timer = setInterval(refreshIfVisible, 10000);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    window.addEventListener('focus', refreshIfVisible);
+    window.addEventListener('online', refreshIfVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+      window.removeEventListener('focus', refreshIfVisible);
+      window.removeEventListener('online', refreshIfVisible);
+    };
   }, [isAuthenticated]);
 
   // Ends the admin session (a 12-hour token) instead of leaving it open
@@ -202,11 +255,9 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
         alert(t('admin.msg_success'));
         setMessageText('');
         setSelectedUser(null);
-        // Refresh messages after sending
-        const msgRes = await apiFetch('/api/admin/messages');
-        if (msgRes.ok) setMessages(await msgRes.json());
+        fetchData();
       } else {
-        alert(t('admin.msg_failed'));
+        alert(`${t('admin.msg_failed')}\n${await errorText(res, 'Error')}`);
       }
     } catch (err) {
       alert(t('admin.msg_error'));
@@ -242,11 +293,11 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
           video_url: ''
         });
       } else {
-        alert('An error occurred');
+        alert(await errorText(res, 'Could not add the content'));
       }
     } catch (err) {
       console.error(err);
-      alert('Server error');
+      alert('Network error. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -263,10 +314,11 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
         fetchData();
         setDeleteConfirmId(null);
       } else {
-        console.error('Error deleting');
+        alert(await errorText(res, 'Could not delete the content'));
       }
     } catch (err) {
       console.error(err);
+      alert('Network error. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -286,10 +338,11 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
         setFeedbackText('');
         fetchData();
       } else {
-        alert('An error occurred');
+        alert(await errorText(res, 'Could not update the submission'));
       }
     } catch (err) {
       console.error(err);
+      alert('Network error. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -307,10 +360,11 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
         setSelectedSubmission(null);
         fetchData();
       } else {
-        console.error("Error occurred while deleting");
+        alert(await errorText(res, 'Could not delete the submission'));
       }
     } catch (err) {
       console.error(err);
+      alert('Network error. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -429,6 +483,18 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
             <span className="font-bold tracking-widest uppercase text-[10px] sm:text-sm truncate">{t('admin.console')}</span>
           </div>
           <div className="flex items-center space-x-3 sm:space-x-6">
+            <button
+              onClick={() => fetchData()}
+              title={lastUpdated ? `Last updated: ${lastUpdated.toLocaleTimeString()}` : 'Refresh'}
+              aria-label="Refresh data"
+              data-testid="admin-live"
+              className="flex items-center space-x-2 text-[10px] sm:text-xs font-bold uppercase tracking-wider hover:text-gold transition-colors"
+            >
+              <span className={`w-2 h-2 rounded-full ${syncError ? 'bg-red-400' : 'bg-green-400 animate-pulse'}`}></span>
+              <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+              <span className="hidden md:inline">{syncError ? 'Offline' : 'Live'}{lastUpdated ? ` · ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}</span>
+            </button>
+            <div className="h-4 w-[1px] bg-white/20"></div>
             <button onClick={exportPDF} className="flex items-center space-x-2 text-[10px] sm:text-xs font-bold uppercase tracking-wider hover:text-gold transition-colors">
               <Download size={14} className="sm:w-4 sm:h-4" />
               <span className="hidden sm:inline">{t('admin.export')}</span>
@@ -492,7 +558,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
         </div>
 
         {/* Tabs */}
-        <div className="flex space-x-8 border-b border-navy/10 dark:border-gold/10 mb-8 overflow-x-auto scrollbar-hide">
+        <div className="flex gap-6 sm:gap-8 border-b border-navy/10 dark:border-gold/10 mb-8 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
           <button
             onClick={() => setActiveTab('users')}
             className={`pb-4 text-xs font-bold uppercase tracking-widest transition-colors whitespace-nowrap flex-shrink-0 ${
@@ -569,7 +635,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
         {activeTab === 'users' && (
           <div className="bg-white dark:bg-dark-card rounded-sm shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full admin-table">
                 <thead className="bg-navy/5 dark:bg-gold/5">
                   <tr>
                     <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-widest text-navy dark:text-gold">{t('admin.user')}</th>
@@ -620,7 +686,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
         {activeTab === 'activity' && (
           <div className="bg-white dark:bg-dark-card rounded-sm shadow-sm overflow-hidden">
              <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full admin-table">
                 <thead className="bg-navy/5 dark:bg-gold/5">
                   <tr>
                     <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-widest text-navy dark:text-gold">{t('admin.time')}</th>
@@ -664,12 +730,12 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
 
         {activeTab === 'departed' && (
           <div className="bg-white dark:bg-dark-card rounded-sm shadow-sm overflow-hidden">
-            <div className="p-8 border-b border-navy/5 dark:border-gold/5">
+            <div className="p-5 sm:p-8 border-b border-navy/5 dark:border-gold/5">
               <h3 className="text-xl font-serif font-bold text-navy dark:text-white">{t('admin.inactive_users')}</h3>
               <p className="text-sm text-gray-500 mt-2">{t('admin.inactive_desc')}</p>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full admin-table">
                 <thead className="bg-navy/5 dark:bg-gold/5">
                   <tr>
                     <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-widest text-navy dark:text-gold">{t('admin.user')}</th>
@@ -717,7 +783,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
 
         {activeTab === 'newsletter' && (
           <div className="bg-white dark:bg-dark-card rounded-sm shadow-sm overflow-hidden">
-            <div className="p-8 border-b border-navy/5 dark:border-gold/5 flex justify-between items-center">
+            <div className="p-5 sm:p-8 border-b border-navy/5 dark:border-gold/5 flex flex-wrap gap-4 justify-between items-center">
               <div>
                 <h3 className="text-xl font-serif font-bold text-navy dark:text-white">{t('admin.newsletter_subs')}</h3>
                 <p className="text-sm text-gray-500 mt-2">{t('admin.newsletter_desc')}</p>
@@ -727,7 +793,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full admin-table">
                 <thead className="bg-navy/5 dark:bg-gold/5">
                   <tr>
                     <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-widest text-navy dark:text-gold">Email</th>
@@ -752,12 +818,12 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
         {activeTab === 'messages' && (
           <div className="space-y-8">
             <div className="bg-white dark:bg-dark-card rounded-sm shadow-sm overflow-hidden">
-              <div className="p-8 border-b border-navy/5 dark:border-gold/5">
+              <div className="p-5 sm:p-8 border-b border-navy/5 dark:border-gold/5">
                 <h3 className="text-xl font-serif font-bold text-navy dark:text-white">{t('admin.send_to_users')}</h3>
                 <p className="text-sm text-gray-500 mt-2">{t('admin.send_to_users_desc')}</p>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <table className="w-full admin-table">
                   <thead className="bg-navy/5 dark:bg-gold/5">
                     <tr>
                       <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-widest text-navy dark:text-gold">{t('admin.user')}</th>
@@ -796,12 +862,12 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
             </div>
 
             <div className="bg-white dark:bg-dark-card rounded-sm shadow-sm overflow-hidden">
-              <div className="p-8 border-b border-navy/5 dark:border-gold/5">
+              <div className="p-5 sm:p-8 border-b border-navy/5 dark:border-gold/5">
                 <h3 className="text-xl font-serif font-bold text-navy dark:text-white">{t('admin.msg_history')}</h3>
                 <p className="text-sm text-gray-500 mt-2">{t('admin.msg_history_desc')}</p>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <table className="w-full admin-table">
                   <thead className="bg-navy/5 dark:bg-gold/5">
                     <tr>
                       <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-widest text-navy dark:text-gold">Kimga</th>
@@ -828,12 +894,12 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
 
         {activeTab === 'submissions' && (
           <div className="space-y-8">
-            <div className="flex space-x-4">
+            <div className="flex flex-wrap gap-2 sm:gap-4">
               {(['pending', 'accepted', 'rejected'] as const).map((status) => (
                 <button
                   key={status}
                   onClick={() => setSubmissionFilter(status)}
-                  className={`px-6 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all ${
+                  className={`px-4 sm:px-6 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all ${
                     submissionFilter === status
                       ? 'bg-gold text-white shadow-lg shadow-gold/20'
                       : 'bg-white dark:bg-dark-card text-gray-500 hover:text-navy dark:hover:text-gold border border-navy/5 dark:border-gold/10'
@@ -847,7 +913,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
 
             <div className="bg-white dark:bg-dark-card rounded-sm shadow-sm overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <table className="w-full admin-table">
                   <thead className="bg-navy/5 dark:bg-gold/5">
                     <tr>
                       <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-widest text-navy dark:text-gold">Rasm</th>
@@ -905,7 +971,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
                       ))}
                     {submissions.filter(s => s.status === submissionFilter).length === 0 && (
                       <tr>
-                        <td colSpan={5} className="px-6 py-12 text-center text-gray-400 italic">{t('admin.no_data')}</td>
+                        <td colSpan={6} className="px-6 py-12 text-center text-gray-400 italic">{t('admin.no_data')}</td>
                       </tr>
                     )}
                   </tbody>
@@ -916,7 +982,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
         )}
 
         {activeTab === 'content' && (
-          <div className="bg-white dark:bg-dark-card rounded-sm shadow-sm p-8">
+          <div className="bg-white dark:bg-dark-card rounded-sm shadow-sm p-5 sm:p-8">
             <div className="flex justify-between items-center mb-8">
               <h3 className="text-xl font-serif font-bold text-navy dark:text-white">{t('admin.add_content')}</h3>
             </div>
@@ -1056,7 +1122,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
             <div className="mt-16">
               <h3 className="text-xl font-serif font-bold text-navy dark:text-white mb-8">{t('admin.existing_content')}</h3>
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <table className="w-full admin-table">
                   <thead className="bg-navy/5 dark:bg-gold/5">
                     <tr>
                       <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-widest text-navy dark:text-gold">Rasm</th>
@@ -1206,11 +1272,11 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
             </div>
 
             {selectedSubmission.status === 'pending' ? (
-              <div className="p-8 bg-gray-50 dark:bg-dark-bg border-t border-navy/5 dark:border-gold/10 flex justify-end space-x-4">
+              <div className="p-4 sm:p-8 bg-gray-50 dark:bg-dark-bg border-t border-navy/5 dark:border-gold/10 flex flex-col-reverse sm:flex-row justify-end gap-3 sm:gap-4">
                 <button 
                   onClick={() => handleUpdateSubmission(selectedSubmission.id, 'rejected')}
                   disabled={loading}
-                  className="px-8 py-3 bg-red-500 text-white rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-red-600 transition-all flex items-center space-x-2 disabled:opacity-50"
+                  className="px-8 py-3 bg-red-500 text-white rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-red-600 transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
                 >
                   <XCircle size={16} />
                   <span>Reject</span>
@@ -1218,18 +1284,18 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
                 <button 
                   onClick={() => handleUpdateSubmission(selectedSubmission.id, 'accepted')}
                   disabled={loading}
-                  className="px-8 py-3 bg-emerald-500 text-white rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-emerald-600 transition-all flex items-center space-x-2 disabled:opacity-50"
+                  className="px-8 py-3 bg-emerald-500 text-white rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-emerald-600 transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
                 >
                   <CheckCircle size={16} />
                   <span>Approve & Publish</span>
                 </button>
               </div>
             ) : selectedSubmission.status !== 'pending' ? (
-              <div className="p-8 bg-gray-50 dark:bg-dark-bg border-t border-navy/5 dark:border-gold/10 flex justify-end space-x-4">
+              <div className="p-4 sm:p-8 bg-gray-50 dark:bg-dark-bg border-t border-navy/5 dark:border-gold/10 flex flex-col-reverse sm:flex-row justify-end gap-3 sm:gap-4">
                 <button 
                   onClick={() => setDeleteSubmissionConfirmId(selectedSubmission.id)}
                   disabled={loading}
-                  className="px-8 py-3 bg-red-500 text-white rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-red-600 transition-all flex items-center space-x-2 disabled:opacity-50"
+                  className="px-8 py-3 bg-red-500 text-white rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-red-600 transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
                 >
                   <Trash2 size={16} />
                   <span>Delete Article</span>
