@@ -15,7 +15,7 @@ export const FALLBACK_ARTICLES: ContentItem[] = [
     body_ru: "Экономика Узбекистана в последние годы вступила в фазу интенсивного развития. В рамках новой стратегии особое внимание уделяется процессам приватизации, привлечению иностранных инвестиций и повышению экспортного потенциала. Согласно анализу, доля частного сектора в ВВП достигнет 75%. Это позволит существенно снизить уровень безработицы.",
     body_en: "Uzbekistan's economy has entered a phase of highly accelerated development. The current national strategy centers on bold privatization, extensive deregulation, and active attraction of foreign direct investments. Empirical projections suggest that private sector contribution to the national GDP will scale to 75% by 2028, generating a robust ecosystem of sustainable employment and public welfare.",
     author: "Directorate of Analysis",
-    image_url: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&q=100&w=1600",
+    image_url: "https://images.unsplash.com/photo-1494412574643-ff11b0a5c1c3?auto=format&fit=crop&q=80&w=1600",
     created_at: "2026-06-01T12:00:00.000Z",
     is_admin_added: true
   },
@@ -33,7 +33,7 @@ export const FALLBACK_ARTICLES: ContentItem[] = [
     body_ru: "Цифровые технологии — важнейший инструмент повышения эффективности государственного управления. Узбекистан укрепляет свой цифровой суверенитет, усиливая кибербезопасность, защищая национальные базы данных и упрощая электронные услуги. Количество услуг через My.gov.uz уже превысило 500.",
     body_en: "Digital technologies have evolved into the primary foundation for administrative efficiency. Modern reforms focus on hardening national data defense layers and launching cloud architectures to host public registries. Citizen interactions via central digital interfaces like My.gov.uz currently exceed 500 integrated endpoints, streamlining legal transactions.",
     author: "Prof. Dilshodbek Karimov",
-    image_url: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=100&w=1600",
+    image_url: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=80&w=1600",
     created_at: "2026-05-29T10:30:00.000Z",
     is_admin_added: true
   },
@@ -51,7 +51,7 @@ export const FALLBACK_ARTICLES: ContentItem[] = [
     body_ru: "Центральная Азия сегодня находится на перекрестке международных интересов. Процессы интеграции открывают новые возможности во внешней политике. Сбалансированный многовекторный диалог способствует устойчивости региона со всеми мировыми центрами силы.",
     body_en: "Central Asia is consolidating its stance as a pivotal geopolitical hub. The regional shift towards comprehensive intra-state coordination establishes a resilient front. Maintaining an independent, multivector relationship framework with adjacent continents remains essential to sustaining national sovereignty.",
     author: "Farhod Ergashev",
-    image_url: "https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&q=100&w=1600",
+    image_url: "https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&q=80&w=1600",
     created_at: "2026-05-27T08:15:00.000Z",
     is_admin_added: true
   },
@@ -69,7 +69,7 @@ export const FALLBACK_ARTICLES: ContentItem[] = [
     body_ru: "Речь — это не просто набор слов, а инструмент политической воли. В данном анализе подробно исследуются скрытые смыслы, риторические вопросы и способы убеждения аудитории лидерами государств. Раскрываются лингвистические приемы общественного диалога.",
     body_en: "A state speech acts as a structured conduit for political ideology. This paper systematically decodes the subtle allegories, rhetorical questions, and target-audience engagement channels utilized in defining state directions, charting how language influences policy adoption.",
     author: "Dildora Tojiyeva",
-    image_url: "https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&q=100&w=1600",
+    image_url: "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&q=80&w=1600",
     created_at: "2026-05-25T14:20:00.000Z",
     is_admin_added: true
   },
@@ -87,7 +87,7 @@ export const FALLBACK_ARTICLES: ContentItem[] = [
     body_ru: "Великий шелковый путь был не только торговым маршрутом, но и колыбелью обмена идеями, религиями и культурами. Сегодня это наследие возрождается в рамках новых экономических коридоров. Уроки прошлого помогают выстраивать долгосрочное взаимовыгодное партнерство.",
     body_en: "The historical land pathways of Central Asia generated more than wealth—they fostered a durable standard for statecraft and intellectual interaction. Contemporary connectivity initiatives mirror these configurations, establishing safe conduits for regional balance.",
     author: "Dr. Jasur Alimov",
-    image_url: "https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?auto=format&fit=crop&q=100&w=1600",
+    image_url: "https://images.unsplash.com/photo-1547234935-80c7145ec969?auto=format&fit=crop&q=80&w=1600",
     created_at: "2026-05-22T09:00:00.000Z",
     is_admin_added: true
   },
@@ -105,7 +105,7 @@ export const FALLBACK_ARTICLES: ContentItem[] = [
     body_ru: "Процессы глобализации принесли бесконечный поток информации, но также создали риски для культурной уникальности. Национальные ценности, родной язык и историческая память служат главными щитами общества.",
     body_en: "Societies navigate an unprecedented flux of unified global trends. Our research documents that modern civic stability is strongly amplified when progressive global economic integration is balanced by rigorous preservation of native cultural frameworks.",
     author: "Nodira Mansurova",
-    image_url: "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&q=100&w=1600",
+    image_url: "https://images.unsplash.com/photo-1589519160732-57fc498494f8?auto=format&fit=crop&q=80&w=1600",
     created_at: "2026-05-19T11:45:00.000Z",
     is_admin_added: true
   },
@@ -123,7 +123,7 @@ export const FALLBACK_ARTICLES: ContentItem[] = [
     body_ru: "Каждое слово, метафора и жест на саммитах тщательно планируются. Эффективная внешнеполитическая риторика напрямую влияет на инвестиционную привлекательность и доверие со стороны глобального сообщества.",
     body_en: "International relations are deeply configured by soft semantics. A prime minister's selected words, pauses, and conceptual groupings at multinational forums are designed to assert leverage and construct beneficial alliances.",
     author: "Dildora Tojiyeva",
-    image_url: "https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&q=100&w=1600",
+    image_url: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&q=80&w=1600",
     created_at: "2026-05-16T16:00:00.000Z",
     is_admin_added: true
   },
@@ -141,7 +141,7 @@ export const FALLBACK_ARTICLES: ContentItem[] = [
     body_ru: "Дефицит пресной воды становится ключевым вызовом для нашего региона. Интегрированное управление ресурсами и внедрение водосберегающих технологий требуют коллективной стратегии и экологической солидарности.",
     body_en: "Resource division forms an indispensable pillar of regional stability. With complex hydrological variables, establishing unified, data-driven river basin networks prevents friction and guarantees mutual agricultural stability.",
     author: "Farhod Ergashev",
-    image_url: "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=100&w=1600",
+    image_url: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&q=80&w=1600",
     created_at: "2026-05-13T10:10:00.000Z",
     is_admin_added: true
   },
@@ -159,7 +159,7 @@ export const FALLBACK_ARTICLES: ContentItem[] = [
     body_ru: "Алгоритмы ИИ способны оптимизировать госуслуги и искоренять коррупционные риски. При этом на передний план выходят вопросы защиты персональных данных граждан и построение устойчивых систем кибербезопасности.",
     body_en: "Integrating large language systems into public services offers unprecedented efficiency. This analysis charts data processing paradigms and transparency safeguards necessary to prevent systemic algorithmic bias.",
     author: "Prof. Dilshodbek Karimov",
-    image_url: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&q=100&w=1600",
+    image_url: "https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&q=80&w=1600",
     created_at: "2026-05-10T14:50:00.000Z",
     is_admin_added: true
   },
@@ -177,7 +177,7 @@ export const FALLBACK_ARTICLES: ContentItem[] = [
     body_ru: "Независимая пресса — фундамент демократического государства. Освещение острых социальных и экономических вопросов средствами массовой информации помогает вовремя реагировать на запросы граждан.",
     body_en: "The free circulation of well-researched information serves as the most responsive check on institutional transparency. Ensuring legal protection for modern investigative journalists supports balanced societal modernization.",
     author: "Nodira Mansurova",
-    image_url: "https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&q=100&w=1600",
+    image_url: "https://images.unsplash.com/photo-1523995462485-3d171b5c8fa9?auto=format&fit=crop&q=80&w=1600",
     created_at: "2026-05-07T11:00:00.000Z",
     is_admin_added: true
   }

@@ -6,6 +6,7 @@ import { Globe, User, LogOut, Menu, X, Sun, Moon, Lock, Loader2, Search, Instagr
 import { motion, AnimatePresence } from 'motion/react';
 import { User as UserType, ContentItem } from '../types';
 import { AuthModal } from './AuthModal';
+import { articleImage, imgFallback } from '../images';
 
 interface HeaderProps {
   user: UserType | null;
@@ -255,28 +256,7 @@ export const Header: React.FC<HeaderProps> = ({ user, onLogout, onLoginSuccess }
               </form>
 
               {searchResults.length > 0 && (() => {
-                const getImageUrl = (item: ContentItem) => {
-                  if (item.image_url) {
-                    if (item.image_url.includes('unsplash.com') && !item.image_url.includes('auto=format')) {
-                      return `${item.image_url}&auto=format&fit=crop&q=100&w=600`;
-                    }
-                    return item.image_url;
-                  }
-                  switch (item.category) {
-                    case 'uzbekistan':
-                      return 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&q=100&w=600';
-                    case 'global':
-                      return 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&q=100&w=600';
-                    case 'speech':
-                      return 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&q=100&w=600';
-                    case 'historical':
-                      return 'https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?auto=format&fit=crop&q=100&w=600';
-                    case 'opinion':
-                      return 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&q=100&w=600';
-                    default:
-                      return 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&q=100&w=600';
-                  }
-                };
+                const getImageUrl = (item: ContentItem) => articleImage(item, 600);
 
                 return (
                   <div className="mt-12 max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -293,10 +273,7 @@ export const Header: React.FC<HeaderProps> = ({ user, onLogout, onLoginSuccess }
                             alt="" 
                             className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                             referrerPolicy="no-referrer"
-                            onError={(e) => {
-                              const target = e.target as HTMLImageElement;
-                              target.src = "https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&q=100&w=200";
-                            }}
+                            onError={imgFallback(200)}
                           />
                         </div>
                         <div>

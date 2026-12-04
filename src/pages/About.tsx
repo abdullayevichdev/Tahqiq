@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'motion/react';
 import { PageWrapper } from '../components/PageWrapper';
+import { PHOTO, imgFallback, unsplash } from '../images';
 
 export const About: React.FC = () => {
   const { t } = useTranslation();
@@ -60,14 +61,11 @@ export const About: React.FC = () => {
             className="aspect-square bg-navy/5 dark:bg-black/20 article-card shadow-2xl"
           >
             <img 
-              src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&q=100&w=800" 
+              src={unsplash(PHOTO.researchTeam, 800)} 
               alt="Mission" 
               className="w-full h-full object-cover" 
               referrerPolicy="no-referrer" 
-              onError={(e) => {
-                const target = e.target as HTMLImageElement;
-                target.src = "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&q=100&w=800";
-              }}
+              onError={imgFallback(800)}
             />
           </motion.div>
         </div>
