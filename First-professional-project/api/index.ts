@@ -365,8 +365,14 @@ app.use("/api", (req, res, next) => {
 });
 
 // Helper for JWT
-const generateToken = (userId: string) => {
-  return jwt.sign({ userId }, JWT_SECRET, { expiresIn: "30d" });
+// `m` records how the session was created: "google"/"apple" (verified by
+// Firebase Auth), "phone" (phone number + PIN) or "password" (legacy).
+// Admin rights are only ever granted to verified Google/Apple sessions.
+type AuthMethod = "google" | "apple" | "phone" | "password";
+const OAUTH_METHODS: AuthMethod[] = ["google", "apple"];
+
+const generateToken = (userId: string, method: AuthMethod) => {
+  return jwt.sign({ userId, m: method }, JWT_SECRET, { expiresIn: "30d" });
 };
 
 const readToken = (req: any): string | null => {
@@ -378,34 +384,40 @@ const readToken = (req: any): string | null => {
   return null;
 };
 
-const verifyToken = (token: string | null): string | null => {
+const verifySession = (token: string | null): { userId: string; method: AuthMethod | null } | null => {
   if (!token) return null;
   try {
     const decoded: any = jwt.verify(token, JWT_SECRET);
-    return typeof decoded?.userId === "string" ? decoded.userId : null;
+    if (typeof decoded?.userId !== "string" || decoded?.purpose) return null;
+    return { userId: decoded.userId, method: typeof decoded.m === "string" ? decoded.m : null };
   } catch {
     return null;
   }
 };
+const verifyToken = (token: string | null): string | null => verifySession(token)?.userId ?? null;
 
 const authenticateToken = (req: any, res: any, next: any) => {
   const token = readToken(req);
   if (!token) return res.status(401).json({ error: "Unauthorized" });
-  const userId = verifyToken(token);
-  if (!userId) return res.status(401).json({ error: "Session expired" });
-  req.userId = userId;
+  const session = verifySession(token);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+  req.userId = session.userId;
+  req.authMethod = session.method;
   next();
 };
 
+const canBeAdmin = (userData: any, method: AuthMethod | null) =>
+  !!method && OAUTH_METHODS.includes(method) && isAdminUser(userData);
+
 const requireAdmin = async (req: any, res: any, next: any) => {
-  const userId = verifyToken(readToken(req));
-  if (!userId) return res.status(403).json({ error: "Unauthorized access" });
+  const session = verifySession(readToken(req));
+  if (!session) return res.status(403).json({ error: "Unauthorized access" });
   try {
-    const userSnap = await getDoc(doc(db, "users", userId));
+    const userSnap = await getDoc(doc(db, "users", session.userId));
     if (userSnap.exists()) {
       const userData = userSnap.data();
-      if (userData.status !== "suspended" && isAdminUser(userData)) {
-        req.userId = userId;
+      if (userData.status !== "suspended" && canBeAdmin(userData, session.method)) {
+        req.userId = session.userId;
         req.adminUser = userData;
         return next();
       }
@@ -416,12 +428,13 @@ const requireAdmin = async (req: any, res: any, next: any) => {
   res.status(403).json({ error: "Unauthorized access" });
 };
 
-const publicUser = (id: string, data: any) => {
-  const { password, ...safeData } = data || {};
+const publicUser = (id: string, data: any, method: AuthMethod | null) => {
+  const { password, pin_hash, pin_failed_attempts, pin_locked_until, pin_lockouts, ...safeData } = data || {};
   return {
     ...safeData,
     id,
-    role: isAdminUser(data) ? "admin" : "user",
+    has_pin: !!pin_hash,
+    role: canBeAdmin(data, method) ? "admin" : "user",
     last_login: toIso(data?.last_login),
     created_at: toIso(data?.created_at),
   };
@@ -539,7 +552,7 @@ app.post("/api/auth/register", rateLimit(10, 15 * 60 * 1000), async (req, res) =
     await setDoc(newUserRef, userData);
     await logActivity(userId, cleanUsername, userData.name, "register", undefined, "Ro'yxatdan o'tdi");
 
-    const token = generateToken(userId);
+    const token = generateToken(userId, "password");
     setAuthCookie(res, token);
     res.json({
       success: true,
@@ -578,26 +591,226 @@ app.post("/api/auth/login", rateLimit(10, 15 * 60 * 1000), async (req, res) => {
     await updateDoc(doc(db, "users", userDoc.id), { last_login: serverTimestamp() });
     await logActivity(userDoc.id, userData.username || userData.email, userData.name, "login", undefined, "Tizimga kirdi");
 
-    const token = generateToken(userDoc.id);
+    const token = generateToken(userDoc.id, "password");
     setAuthCookie(res, token);
-    res.json({ success: true, token, user: publicUser(userDoc.id, userData) });
+    res.json({ success: true, token, user: publicUser(userDoc.id, userData, "password") });
   } catch (error) {
     console.error("Login error:", error);
     res.status(500).json({ error: "Login failed" });
   }
 });
 
-// Google / Apple sign-in. The browser signs in with Firebase Authentication and
-// sends us the resulting ID token. We verify it with the Admin SDK, so the uid
-// and email cannot be forged by the client.
-const handleFirebaseSignIn = (provider: "google.com" | "apple.com") => async (req: any, res: any) => {
-  const { idToken, name: bodyName, picture: bodyPicture } = req.body || {};
+// ---------------------------------------------------------------------------
+// Phone number + 4-digit PIN accounts
+//
+// Every account is identified by its phone number. People register either
+// with the "Continue with Apple" form (name, surname, phone, optional
+// Google/Apple email, PIN) or with Google (Google sign-in, then the same
+// phone + PIN step). Afterwards they can always sign in with phone + PIN.
+// ---------------------------------------------------------------------------
+const PIN_MAX_ATTEMPTS = 5;
+const PIN_LOCK_BASE_MS = 15 * 60 * 1000;      // first lock: 15 minutes
+const PIN_LOCK_MAX_MS = 24 * 60 * 60 * 1000;  // locks double up to 24 hours
+const DUMMY_PIN_HASH = bcrypt.hashSync("not-a-real-pin", 10);
+
+// Normalises to "+<digits>". Uzbek numbers may be typed without the country
+// code ("90 123 45 67") or with a leading 0 / 00.
+const normalizePhone = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  let digits = value.replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.length === 9) digits = "998" + digits;
+  if (digits.startsWith("998")) return digits.length === 12 ? `+${digits}` : null;
+  return digits.length >= 10 && digits.length <= 15 ? `+${digits}` : null;
+};
+
+const isWeakPin = (pin: string) =>
+  /^(\d)\1{3}$/.test(pin) || "0123456789".includes(pin) || "9876543210".includes(pin);
+
+const validatePin = (pin: unknown): string | null => {
+  if (typeof pin !== "string" || !/^\d{4}$/.test(pin)) return "PIN must be exactly 4 digits";
+  if (isWeakPin(pin)) return "This PIN is too easy to guess (e.g. 1111 or 1234). Please choose another one";
+  return null;
+};
+
+const findUserByPhone = async (phone: string): Promise<Snap | null> => {
+  const snap = await getDocs(query(collection(db, "users"), where("phone", "==", phone), limit(1)));
+  return snap.empty ? null : snap.docs[0];
+};
+
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+// Sends a message to the admins' Telegram chat(s). Never throws: a Telegram
+// outage must not block registrations. Needs TELEGRAM_BOT_TOKEN and
+// TELEGRAM_CHAT_ID (several chat ids may be separated by commas).
+const notifyTelegram = async (html: string) => {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatIds = (process.env.TELEGRAM_CHAT_ID || "").split(",").map(s => s.trim()).filter(Boolean);
+  if (!token || chatIds.length === 0) return;
+  const base = (process.env.TELEGRAM_API_URL || "https://api.telegram.org").replace(/\/$/, "");
+  await Promise.all(chatIds.map(async chat_id => {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const r = await fetch(`${base}/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id, text: html, parse_mode: "HTML", disable_web_page_preview: true }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (!r.ok) console.error("Telegram sendMessage failed:", r.status, await r.text().catch(() => ""));
+    } catch (e: any) {
+      console.error("Telegram notify error:", e?.message || e);
+    }
+  }));
+};
+
+const tashkentTime = () =>
+  new Date().toLocaleString("uz-UZ", { timeZone: "Asia/Tashkent", dateStyle: "short", timeStyle: "short" });
+
+const sendRegistrationToTelegram = (u: { id: string; firstName: string; lastName: string; phone: string; email: string; via: "Apple" | "Google" }) =>
+  notifyTelegram([
+    `🆕 <b>Yangi foydalanuvchi — ${u.via} orqali</b>`,
+    ``,
+    `👤 <b>Ism:</b> ${escapeHtml(u.firstName)}`,
+    `👤 <b>Familiya:</b> ${escapeHtml(u.lastName)}`,
+    `📞 <b>Telefon:</b> ${escapeHtml(u.phone)}`,
+    `📧 <b>${u.via === "Google" ? "Google" : "Google/Apple"} akkaunt:</b> ${u.email ? escapeHtml(u.email) : "ko'rsatilmagan"}`,
+    `🕒 <b>Vaqt:</b> ${tashkentTime()} (Toshkent)`,
+    `🆔 <code>${escapeHtml(u.id)}</code>`,
+  ].join("\n"));
+
+// Validates the common profile fields of both registration forms
+const readProfileFields = (b: any) => {
+  const firstName = cleanText(b?.firstName, 100);
+  const lastName = cleanText(b?.lastName, 100);
+  const phone = normalizePhone(b?.phone);
+  if (!firstName || !lastName) return { error: "Please enter your first name and last name" };
+  if (!phone) return { error: "Please enter a valid phone number, e.g. +998 90 123 45 67" };
+  const pinError = validatePin(b?.pin);
+  if (pinError) return { error: pinError };
+  return { firstName, lastName, phone, pin: b.pin as string };
+};
+
+const PHONE_TAKEN = "This phone number is already registered. Please sign in with your phone number and PIN.";
+
+// "Continue with Apple": registration form
+app.post("/api/auth/phone/register", rateLimit(10, 60 * 60 * 1000), async (req: any, res: any) => {
+  const fields = readProfileFields(req.body);
+  if ("error" in fields) return res.status(400).json({ error: fields.error });
+  const rawEmail = cleanText(req.body?.email, 254).toLowerCase();
+  if (rawEmail && !EMAIL_RE.test(rawEmail)) return res.status(400).json({ error: "Please enter a valid email address or leave it empty" });
+
+  try {
+    const userId = `ph_${fields.phone.slice(1)}`;
+    const userRef = doc(db, "users", userId);
+    if ((await getDoc(userRef)).exists() || (await findUserByPhone(fields.phone))) {
+      return res.status(409).json({ error: PHONE_TAKEN, code: "PHONE_TAKEN" });
+    }
+
+    const userData = {
+      id: userId,
+      firstName: fields.firstName,
+      lastName: fields.lastName,
+      name: `${fields.firstName} ${fields.lastName}`,
+      phone: fields.phone,
+      // Self-declared and unverified: never used for admin rights
+      contact_email: rawEmail,
+      email_verified: false,
+      pin_hash: await bcrypt.hash(fields.pin, 10),
+      pin_failed_attempts: 0,
+      auth_provider: "apple_form",
+      role: "user",
+      status: "active",
+      created_at: serverTimestamp(),
+      last_login: serverTimestamp(),
+    };
+    await setDoc(userRef, userData);
+    await logActivity(userId, fields.phone, userData.name, "register", undefined, `Apple orqali ro'yxatdan o'tdi (${fields.phone}${rawEmail ? ", " + rawEmail : ""})`);
+    await sendRegistrationToTelegram({ id: userId, firstName: fields.firstName, lastName: fields.lastName, phone: fields.phone, email: rawEmail, via: "Apple" });
+
+    const token = generateToken(userId, "phone");
+    setAuthCookie(res, token);
+    res.json({ success: true, isNew: true, token, user: publicUser(userId, userData, "phone") });
+  } catch (e) {
+    console.error("Phone register error:", e);
+    res.status(500).json({ error: "Registration failed. Please try again." });
+  }
+});
+
+// Sign in with phone number + PIN (works for Apple-form and Google accounts)
+app.post("/api/auth/phone/login", rateLimit(20, 15 * 60 * 1000), async (req: any, res: any) => {
+  const phone = normalizePhone(req.body?.phone);
+  const pin = req.body?.pin;
+  if (!phone || typeof pin !== "string" || !/^\d{4}$/.test(pin)) {
+    return res.status(400).json({ error: "Enter your phone number and 4-digit PIN" });
+  }
+  const WRONG = "Phone number or PIN is incorrect";
+
+  try {
+    const userSnap = await findUserByPhone(phone);
+    if (!userSnap) {
+      // Spend comparable time so the response does not reveal whether the number exists
+      await bcrypt.compare(pin, DUMMY_PIN_HASH);
+      return res.status(401).json({ error: WRONG });
+    }
+    const userRef = doc(db, "users", userSnap.id);
+    const data = userSnap.data();
+    if (!data.pin_hash) return res.status(401).json({ error: WRONG });
+
+    const lockedUntil = Number(data.pin_locked_until || 0);
+    if (lockedUntil > Date.now()) {
+      const minutes = Math.ceil((lockedUntil - Date.now()) / 60000);
+      return res.status(429).json({ error: `Too many wrong PIN attempts. Try again in ${minutes} minute(s) or contact us.`, code: "PIN_LOCKED" });
+    }
+
+    if (!(await bcrypt.compare(pin, data.pin_hash))) {
+      const attempts = Number(data.pin_failed_attempts || 0) + 1;
+      if (attempts >= PIN_MAX_ATTEMPTS) {
+        const lockouts = Number(data.pin_lockouts || 0) + 1;
+        const lockMs = Math.min(PIN_LOCK_BASE_MS * 2 ** (lockouts - 1), PIN_LOCK_MAX_MS);
+        await updateDoc(userRef, { pin_failed_attempts: 0, pin_lockouts: lockouts, pin_locked_until: Date.now() + lockMs });
+        await logActivity(userSnap.id, phone, data.name, "pin_locked", undefined, `PIN ${PIN_MAX_ATTEMPTS} marta noto'g'ri kiritildi, akkaunt ${Math.round(lockMs / 60000)} daqiqaga bloklandi`);
+        await notifyTelegram(`⚠️ <b>PIN bloklandi</b>\n📞 ${escapeHtml(phone)} — ${escapeHtml(data.name || "")}\n${PIN_MAX_ATTEMPTS} marta noto'g'ri PIN. ${Math.round(lockMs / 60000)} daqiqaga bloklandi.`);
+        return res.status(429).json({ error: `Too many wrong PIN attempts. Your account is locked for ${Math.round(lockMs / 60000)} minutes.`, code: "PIN_LOCKED" });
+      }
+      await updateDoc(userRef, { pin_failed_attempts: attempts });
+      return res.status(401).json({ error: `${WRONG}. ${PIN_MAX_ATTEMPTS - attempts} attempt(s) left.` });
+    }
+
+    if (data.status === "suspended") return res.status(403).json({ error: "Your account has been suspended" });
+
+    await updateDoc(userRef, { pin_failed_attempts: 0, pin_lockouts: 0, pin_locked_until: 0, last_login: serverTimestamp() });
+    await logActivity(userSnap.id, phone, data.name, "login", undefined, "Telefon raqam va PIN orqali kirdi");
+
+    const token = generateToken(userSnap.id, "phone");
+    setAuthCookie(res, token);
+    res.json({ success: true, isNew: false, token, user: publicUser(userSnap.id, data, "phone") });
+  } catch (e) {
+    console.error("Phone login error:", e);
+    res.status(500).json({ error: "Sign-in failed. Please try again." });
+  }
+});
+
+// Google sign-in. The browser signs in with Firebase Authentication and sends
+// us the ID token, which we verify with the Admin SDK (uid/email cannot be
+// forged). Accounts that have no phone + PIN yet get a short-lived profile
+// token and must complete the same phone + PIN step as Apple users.
+const signProfileToken = (p: { uid: string; email: string | null; emailVerified: boolean; name: string; picture: string }) =>
+  jwt.sign({ purpose: "google_profile", ...p }, JWT_SECRET, { expiresIn: "20m" });
+
+const splitName = (full: string) => {
+  const parts = (full || "").trim().split(/\s+/).filter(Boolean);
+  return { firstName: parts[0] || "", lastName: parts.slice(1).join(" ") };
+};
+
+app.post("/api/auth/google", rateLimit(30, 15 * 60 * 1000), async (req: any, res: any) => {
+  const { idToken } = req.body || {};
   if (typeof idToken !== "string" || !idToken) {
     return res.status(400).json({ error: "Missing ID token. Please refresh the page and try again." });
   }
-  if (!adminAuth) {
-    return res.status(503).json({ error: "Authentication service is not ready" });
-  }
+  if (!adminAuth) return res.status(503).json({ error: "Authentication service is not ready" });
 
   let decoded: any;
   try {
@@ -605,63 +818,112 @@ const handleFirebaseSignIn = (provider: "google.com" | "apple.com") => async (re
   } catch (e) {
     return res.status(401).json({ error: "Invalid or expired sign-in token" });
   }
-  if (decoded?.firebase?.sign_in_provider !== provider) {
+  if (decoded?.firebase?.sign_in_provider !== "google.com") {
     return res.status(401).json({ error: "Unexpected sign-in provider" });
   }
 
   const uid: string = decoded.uid;
   const email: string | null = typeof decoded.email === "string" ? decoded.email.toLowerCase() : null;
   const emailVerified = decoded.email_verified === true;
-  const label = provider === "google.com" ? "Google" : "Apple";
 
   try {
     const userRef = doc(db, "users", uid);
     const userSnap = await getDoc(userRef);
+    const existing = userSnap.exists() ? userSnap.data() : null;
 
-    let userData: any;
-    if (!userSnap.exists()) {
-      userData = {
-        id: uid,
-        email: email || "",
-        email_verified: emailVerified,
-        auth_provider: provider,
-        name: cleanText(decoded.name || bodyName, 200) || (email ? email.split('@')[0] : `${label} User`),
-        picture: cleanUrl(decoded.picture || bodyPicture),
-        role: "user",
-        status: "active",
-        created_at: serverTimestamp(),
-        last_login: serverTimestamp()
-      };
-      await setDoc(userRef, userData);
-      await logActivity(uid, email || "", userData.name, "register", undefined, `${label} orqali ro'yxatdan o'tdi`);
-    } else {
-      userData = userSnap.data();
-      if (userData.status === "suspended") {
-        return res.status(403).json({ error: "Your account has been suspended" });
-      }
-      // Always refresh identity fields from the verified token
-      const updates: any = {
-        last_login: serverTimestamp(),
-        email_verified: emailVerified,
-        auth_provider: provider,
-      };
-      if (email) updates.email = email;
-      await updateDoc(userRef, updates);
-      userData = { ...userData, ...updates };
-      await logActivity(uid, email || userData.email || "", userData.name, "login", undefined, `${label} orqali kirdi`);
+    if (existing?.status === "suspended") {
+      return res.status(403).json({ error: "Your account has been suspended" });
     }
 
-    const token = generateToken(uid);
+    if (!existing || !existing.phone || !existing.pin_hash || !normalizePhone(existing.phone)) {
+      const name = cleanText(decoded.name || existing?.name, 200);
+      const profileToken = signProfileToken({ uid, email, emailVerified, name, picture: cleanUrl(decoded.picture || existing?.picture) });
+      const { firstName, lastName } = splitName(name);
+      return res.json({
+        success: true,
+        needsProfile: true,
+        profileToken,
+        profile: {
+          firstName: existing?.firstName || firstName,
+          lastName: existing?.lastName || lastName,
+          email: email || "",
+        },
+      });
+    }
+
+    // Always refresh identity fields from the verified token
+    const updates: any = { last_login: serverTimestamp(), email_verified: emailVerified, auth_provider: "google.com" };
+    if (email) updates.email = email;
+    await updateDoc(userRef, updates);
+    const userData = { ...existing, ...updates };
+    await logActivity(uid, email || userData.email || "", userData.name, "login", undefined, "Google orqali kirdi");
+
+    const token = generateToken(uid, "google");
     setAuthCookie(res, token);
-    res.json({ success: true, token, user: publicUser(uid, userData) });
+    res.json({ success: true, isNew: false, token, user: publicUser(uid, userData, "google") });
   } catch (e: any) {
-    console.error(`${label} auth error:`, e);
+    console.error("Google auth error:", e);
     res.status(500).json({ error: "Ma'lumotlar bazasiga yozishda xatolik yuz berdi" });
   }
-};
+});
 
-app.post("/api/auth/google", rateLimit(30, 15 * 60 * 1000), handleFirebaseSignIn("google.com"));
-app.post("/api/auth/apple", rateLimit(30, 15 * 60 * 1000), handleFirebaseSignIn("apple.com"));
+// Second step of Google sign-in: name, surname, phone and PIN
+app.post("/api/auth/google/complete", rateLimit(20, 15 * 60 * 1000), async (req: any, res: any) => {
+  let profile: any;
+  try {
+    profile = jwt.verify(String(req.body?.profileToken || ""), JWT_SECRET);
+    if (profile?.purpose !== "google_profile" || typeof profile.uid !== "string") throw new Error("bad token");
+  } catch {
+    return res.status(401).json({ error: "Your Google sign-in has expired. Please continue with Google again." });
+  }
+  const fields = readProfileFields(req.body);
+  if ("error" in fields) return res.status(400).json({ error: fields.error });
+
+  try {
+    const owner = await findUserByPhone(fields.phone);
+    if (owner && owner.id !== profile.uid) {
+      return res.status(409).json({ error: PHONE_TAKEN, code: "PHONE_TAKEN" });
+    }
+
+    const uid: string = profile.uid;
+    const userRef = doc(db, "users", uid);
+    const snap = await getDoc(userRef);
+    const isNew = !snap.exists();
+    const base = isNew ? { id: uid, role: "user", status: "active", created_at: serverTimestamp() } : {};
+    if (!isNew && snap.data().status === "suspended") {
+      return res.status(403).json({ error: "Your account has been suspended" });
+    }
+
+    const updates: any = {
+      ...base,
+      firstName: fields.firstName,
+      lastName: fields.lastName,
+      name: `${fields.firstName} ${fields.lastName}`,
+      phone: fields.phone,
+      email: profile.email || "",
+      email_verified: profile.emailVerified === true,
+      picture: profile.picture || "",
+      pin_hash: await bcrypt.hash(fields.pin, 10),
+      pin_failed_attempts: 0,
+      pin_lockouts: 0,
+      pin_locked_until: 0,
+      auth_provider: "google.com",
+      last_login: serverTimestamp(),
+    };
+    await setDoc(userRef, updates, { merge: true });
+    const userData = { ...(isNew ? {} : snap.data()), ...updates };
+
+    await logActivity(uid, profile.email || fields.phone, userData.name, "register", undefined, `Google orqali ro'yxatdan o'tdi (${fields.phone})`);
+    await sendRegistrationToTelegram({ id: uid, firstName: fields.firstName, lastName: fields.lastName, phone: fields.phone, email: profile.email || "", via: "Google" });
+
+    const token = generateToken(uid, "google");
+    setAuthCookie(res, token);
+    res.json({ success: true, isNew: true, token, user: publicUser(uid, userData, "google") });
+  } catch (e) {
+    console.error("Google profile completion error:", e);
+    res.status(500).json({ error: "Could not save your details. Please try again." });
+  }
+});
 
 app.get("/api/auth/me", authenticateToken, async (req: any, res) => {
   try {
@@ -669,7 +931,7 @@ app.get("/api/auth/me", authenticateToken, async (req: any, res) => {
     if (!userSnap.exists()) return res.status(401).json({ error: "User not found" });
     const data = userSnap.data();
     if (data.status === "suspended") return res.status(403).json({ error: "Your account has been suspended" });
-    res.json(publicUser(req.userId, data));
+    res.json(publicUser(req.userId, data, req.authMethod));
   } catch (e: any) {
     console.error("Error in /api/auth/me:", e);
     res.status(500).json({ error: "Server error" });
@@ -929,7 +1191,7 @@ app.delete("/api/admin/submissions/:id", requireAdmin, async (req: any, res: any
 app.get("/api/admin/users", requireAdmin, async (req, res) => {
   try {
     const usersSnap = await getDocs(collection(db, "users"));
-    res.json(usersSnap.docs.map(d => publicUser(d.id, d.data())));
+    res.json(usersSnap.docs.map(d => publicUser(d.id, d.data(), "google")).sort(byCreatedDesc));
   } catch (error) {
     res.status(500).json({ error: "Failed to fetch users" });
   }

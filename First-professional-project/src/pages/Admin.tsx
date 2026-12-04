@@ -40,10 +40,23 @@ interface AdminUser {
   name: string;
   username?: string;
   phone?: string;
+  contact_email?: string;
+  auth_provider?: string;
+  firstName?: string;
+  lastName?: string;
   picture: string;
   last_login: string;
   created_at: string;
 }
+
+// How the account was created, for the "Type" column
+const accountType = (u: AdminUser): { label: string; className: string } => {
+  if (u.auth_provider === 'apple_form') return { label: 'Apple', className: 'bg-black text-white' };
+  if (u.auth_provider === 'google.com') return { label: 'Google', className: 'bg-blue-50 text-blue-700' };
+  if (u.username) return { label: 'Sayt orqali', className: 'bg-blue-100 text-blue-800' };
+  return { label: 'Google/Apple', className: 'bg-gray-100 text-gray-800' };
+};
+const accountLogin = (u: AdminUser) => u.username || u.email || u.contact_email || '-';
 
 interface AdminActivity {
   id: number;
@@ -520,13 +533,11 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
                           <span className="font-medium text-sm text-navy dark:text-white">{user.name}</span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{user.username || user.email || '-'}</td>
-                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{user.phone || '-'}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{accountLogin(user)}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">{user.phone || '-'}</td>
                       <td className="px-6 py-4">
-                        <span className={`inline-block px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${
-                          user.username ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'
-                        }`}>
-                          {user.username ? 'Sayt orqali' : 'Google/Apple'}
+                        <span className={`inline-block px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${accountType(user).className}`}>
+                          {accountType(user).label}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
@@ -626,7 +637,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
                           <span className="font-medium text-sm text-navy dark:text-white">{user.name}</span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{user.username || user.email || '-'}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{accountLogin(user)}</td>
                       <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{user.phone || '-'}</td>
                       <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
                         {user.last_login ? parseDate(user.last_login).toLocaleDateString() : 'Hech qachon'}
@@ -708,7 +719,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
                             <span className="font-medium text-sm text-navy dark:text-white">{user.name}</span>
                           </div>
                         </td>
-                        <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{user.username || user.email || '-'}</td>
+                        <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{accountLogin(user)}</td>
                         <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{user.phone || '-'}</td>
                         <td className="px-6 py-4">
                           <button 

@@ -7,6 +7,7 @@ import { Toaster } from 'react-hot-toast';
 import { HelmetProvider } from 'react-helmet-async';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
+import { WelcomeCelebration } from './components/WelcomeCelebration';
 import { Home } from './pages/Home';
 import { Article } from './pages/Article';
 import { Category } from './pages/Category';
@@ -126,6 +127,7 @@ export default function App() {
     <HelmetProvider>
       <Router>
         <Toaster position="top-right" />
+        <WelcomeCelebration />
         <div className="min-h-screen flex flex-col bg-white transition-colors duration-500">
           <Header user={user} onLogout={handleLogout} onLoginSuccess={fetchUser} />
           <main className="flex-grow">
