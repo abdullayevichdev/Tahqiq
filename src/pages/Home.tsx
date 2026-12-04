@@ -275,7 +275,7 @@ export const Home: React.FC<HomeProps> = ({ user }) => {
                     </div>
 
                     {/* Progress Slider Indicators */}
-                    <div className="absolute bottom-3 right-3 xs:bottom-4 xs:right-4 sm:bottom-6 sm:right-10 z-30 flex space-x-1.5 sm:space-x-2">
+                    <div className="absolute bottom-1 right-1 xs:bottom-2 xs:right-2 sm:bottom-4 sm:right-8 z-30 flex">
                       {HERO_SLIDES.map((slide, idx) => (
                         <button
                           key={idx}
@@ -285,21 +285,28 @@ export const Home: React.FC<HomeProps> = ({ user }) => {
                             e.stopPropagation();
                             setActiveSlide(idx);
                           }}
-                          className="h-1 sm:h-1.5 rounded-full transition-all duration-300 relative overflow-hidden"
-                          style={{
-                            width: activeSlide === idx ? '22px' : '6px',
-                            backgroundColor: activeSlide === idx ? '#D4AF37' : 'rgba(255, 255, 255, 0.25)'
-                          }}
+                          // Big invisible tap area (finger friendly), small visible bar inside
+                          className="h-8 min-w-8 px-1 flex items-center justify-center"
+                          aria-label={slide.label[i18n.language as 'uz' | 'ru' | 'en'] || slide.label['uz']}
+                          aria-current={activeSlide === idx}
                           title={slide.label[i18n.language as 'uz' | 'ru' | 'en'] || slide.label['uz']}
                         >
-                          {activeSlide === idx && (
-                            <motion.div 
-                              initial={{ width: 0 }}
-                              animate={{ width: '100%' }}
-                              transition={{ duration: 15, ease: "linear" }}
-                              className="absolute inset-0 bg-white/40"
-                            />
-                          )}
+                          <span
+                            className="block h-1 sm:h-1.5 rounded-full transition-all duration-300 relative overflow-hidden"
+                            style={{
+                              width: activeSlide === idx ? '22px' : '6px',
+                              backgroundColor: activeSlide === idx ? '#D4AF37' : 'rgba(255, 255, 255, 0.25)'
+                            }}
+                          >
+                            {activeSlide === idx && (
+                              <motion.span
+                                initial={{ width: 0 }}
+                                animate={{ width: '100%' }}
+                                transition={{ duration: 15, ease: "linear" }}
+                                className="absolute inset-0 block bg-white/40"
+                              />
+                            )}
+                          </span>
                         </button>
                       ))}
                     </div>

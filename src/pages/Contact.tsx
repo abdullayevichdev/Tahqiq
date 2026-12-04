@@ -150,10 +150,10 @@ export const Contact: React.FC = () => {
           </motion.div>
 
           <motion.div 
-            initial={{ opacity: 0, x: 30 }}
-            whileInView={{ opacity: 1, x: 0 }}
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="bg-white dark:bg-dark-card p-8 sm:p-12 article-card border border-gold/10 shadow-xl relative min-h-[400px] flex flex-col justify-center animate-card"
+            className="bg-white dark:bg-dark-card p-6 sm:p-12 article-card border border-gold/10 shadow-xl relative min-h-[400px] flex flex-col justify-center animate-card"
           >
             <AnimatePresence mode="wait">
               {status.success ? (

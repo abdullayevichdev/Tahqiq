@@ -114,12 +114,12 @@ export const Header: React.FC<HeaderProps> = ({ user, onLogout, onLoginSuccess }
   return (
     <header className="bg-white dark:bg-dark-card/80 border-b border-navy/5 dark:border-gold/5 sticky top-0 z-50 backdrop-blur-xl transition-all duration-500">
       {/* Top Bar: Logo & Language */}
-      <div className="news-container py-4 sm:py-6 flex justify-between items-center">
+      <div className="news-container py-3 sm:py-6 flex justify-between items-center gap-2">
         <motion.div 
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.5 }}
-          className="flex items-center space-x-3 sm:space-x-12"
+          className="flex items-center space-x-3 sm:space-x-12 min-w-0"
         >
           <Link to="/" className="flex flex-col group">
             <motion.span 
@@ -131,9 +131,9 @@ export const Header: React.FC<HeaderProps> = ({ user, onLogout, onLoginSuccess }
             <span className="text-[7px] sm:text-[9px] font-bold uppercase tracking-[0.4em] text-gold/60 mt-1 hidden sm:block">Political Analysis Center</span>
           </Link>
           
-          <div className="lg:block h-12 w-[1px] bg-navy/10 dark:bg-gold/10 ml-6 hidden sm:block"></div>
+          <div className="h-12 w-[1px] bg-navy/10 dark:bg-gold/10 ml-6 hidden md:block"></div>
           
-          <div className="flex flex-col sm:pl-6 sm:border-l border-navy/10 dark:border-gold/10 sm:ml-6 relative group cursor-default">
+          <div className="hidden md:flex flex-col pl-6 border-l border-navy/10 dark:border-gold/10 ml-6 relative group cursor-default">
             <motion.div 
               initial={{ opacity: 0, y: -5 }}
               animate={{ opacity: 1, y: 0 }}
@@ -160,7 +160,7 @@ export const Header: React.FC<HeaderProps> = ({ user, onLogout, onLoginSuccess }
           </div>
         </motion.div>
 
-        <div className="flex items-center space-x-2 sm:space-x-8">
+        <div className="flex items-center space-x-1.5 sm:space-x-8 shrink-0">
           {/* Action Buttons Container - Desktop Only */}
           <div className="hidden lg:flex items-center space-x-4">
             {/* Search Button */}
@@ -173,7 +173,7 @@ export const Header: React.FC<HeaderProps> = ({ user, onLogout, onLoginSuccess }
           </div>
           
           {user ? (
-            <div className="flex items-center space-x-3 sm:space-x-6">
+            <div className="flex items-center space-x-2 sm:space-x-6">
               {user.role === 'admin' && (
                 <Link to="/admin" className="flex items-center justify-center space-x-1.5 p-2 px-3 lg:py-2.5 lg:px-4 rounded-full border border-navy/10 dark:border-gold/20 text-navy dark:text-gold hover:bg-navy/5 dark:hover:bg-gold/10 transition-all duration-300">
                   <Lock size={16} />
@@ -193,7 +193,7 @@ export const Header: React.FC<HeaderProps> = ({ user, onLogout, onLoginSuccess }
           ) : (
             <button 
               onClick={() => setShowLoginModal(true)} 
-              className="flex items-center justify-center space-x-2 bg-navy dark:bg-gold text-white dark:text-navy py-2 px-5 sm:py-2.5 sm:px-7 text-[11px] sm:text-[12px] font-bold uppercase tracking-[0.1em] sm:tracking-[0.15em] rounded-full hover:bg-gold dark:hover:bg-white hover:text-white dark:hover:text-navy active:scale-95 transition-all duration-300 shadow-sm hover:shadow-gold/30 group relative overflow-hidden"
+              className="flex items-center justify-center space-x-2 bg-navy dark:bg-gold text-white dark:text-navy py-2.5 px-4 sm:py-2.5 sm:px-7 text-[11px] sm:text-[12px] font-bold uppercase tracking-[0.1em] sm:tracking-[0.15em] rounded-full hover:bg-gold dark:hover:bg-white hover:text-white dark:hover:text-navy active:scale-95 transition-all duration-300 shadow-sm hover:shadow-gold/30 group relative overflow-hidden"
             >
               <User size={16} className="relative z-10 group-hover:rotate-12 transition-transform duration-300" />
               <span className="relative z-10">{t('auth.login')}</span>
@@ -204,7 +204,7 @@ export const Header: React.FC<HeaderProps> = ({ user, onLogout, onLoginSuccess }
           <div className="flex lg:hidden items-center space-x-1">
             <button 
               onClick={() => setIsSearchOpen(!isSearchOpen)}
-              className="p-2 text-navy dark:text-gold hover:bg-navy/5 dark:hover:bg-gold/5 rounded-full transition-colors"
+              className="p-2.5 text-navy dark:text-gold hover:bg-navy/5 dark:hover:bg-gold/5 rounded-full transition-colors"
               aria-label="Search"
             >
               <Search size={22} />
@@ -212,6 +212,7 @@ export const Header: React.FC<HeaderProps> = ({ user, onLogout, onLoginSuccess }
             <button 
               className="p-2 text-navy dark:text-gold hover:bg-navy/5 dark:hover:bg-gold/5 rounded-full transition-colors"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
+              aria-expanded={isMenuOpen}
               aria-label="Toggle Menu"
             >
               {isMenuOpen ? <X size={28} /> : <Menu size={28} />}
@@ -307,8 +308,8 @@ export const Header: React.FC<HeaderProps> = ({ user, onLogout, onLoginSuccess }
         }} 
       />
 
-      {/* Navigation Bar */}
-      <div className="border-t border-navy/5 dark:border-gold/5">
+      {/* Navigation Bar (desktop; phones use the menu button) */}
+      <div className="hidden lg:block border-t border-navy/5 dark:border-gold/5">
         <div className="news-container">
           <div className="flex justify-between lg:justify-center items-center h-14">
             <nav className="hidden lg:flex space-x-4 xl:space-x-8 px-4">

@@ -29,6 +29,10 @@
   
   body {
     @apply font-sans text-ink bg-white antialiased transition-colors duration-500 min-h-screen selection:bg-gold/30;
+    /* Safety net: slide-in animations must never make phones scroll sideways.
+       "clip" (unlike "hidden") keeps the sticky header working. */
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
   }
   
   .dark body {
@@ -121,3 +125,40 @@
 .dark .border-navy\/10 { @apply border-gold/20; }
 .dark .bg-navy { @apply bg-dark-card; }
 .dark .bg-navy\/5 { @apply bg-white/5; }
+
+/* Admin tables become stacked cards on phones. Each cell shows its column
+   name (data-label, filled in from the table header by Admin.tsx). */
+@media (max-width: 767px) {
+  .admin-table thead { display: none; }
+  .admin-table,
+  .admin-table tbody,
+  .admin-table tr { display: block; width: 100%; }
+  .admin-table tr { padding: 14px 16px; }
+  .admin-table td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 5px 0 !important;
+    text-align: right;
+    overflow-wrap: anywhere;
+    white-space: normal !important;
+  }
+  .admin-table td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    max-width: 40%;
+    text-align: left;
+    font-size: 10px;
+    line-height: 20px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgb(15 23 42 / 0.45);
+  }
+  .admin-table td:not([data-label])::before,
+  .admin-table td[data-label=""]::before { content: none; }
+  .admin-table td:not([data-label]),
+  .admin-table td[data-label=""] { justify-content: flex-start; text-align: left; }
+  .admin-table td > * { min-width: 0; }
+}
