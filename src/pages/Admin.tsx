@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { PageWrapper } from '../components/PageWrapper';
 import { ContentItem, ArticleSubmission, User as UserType } from '../types';
 import { apiFetch } from '../lib/api';
+import { articleImage, imgFallback } from '../images';
 
 const parseDate = (dateInput: any) => {
   if (!dateInput) return new Date();
@@ -814,10 +815,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
                                   alt="" 
                                   className="w-full h-full object-cover"
                                   referrerPolicy="no-referrer"
-                                  onError={(e) => {
-                                    const target = e.target as HTMLImageElement;
-                                    target.src = "https://images.unsplash.com/photo-1495020689067-958852a7765e?auto=format&fit=crop&q=100&w=400";
-                                  }}
+                                  onError={imgFallback(400)}
                                 />
                               ) : (
                                 <div className="w-full h-full flex items-center justify-center text-gray-400">
@@ -1019,14 +1017,11 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
                           <div className="w-12 h-8 rounded bg-gray-100 dark:bg-white/5 overflow-hidden">
                             {item.image_url ? (
                               <img 
-                                src={item.image_url} 
+                                src={articleImage(item, 400)} 
                                 alt="" 
                                 className="w-full h-full object-cover"
                                 referrerPolicy="no-referrer"
-                                onError={(e) => {
-                                  const target = e.target as HTMLImageElement;
-                                  target.src = "https://images.unsplash.com/photo-1495020689067-958852a7765e?auto=format&fit=crop&q=100&w=400";
-                                }}
+                                onError={imgFallback(400)}
                               />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center text-gray-400">
@@ -1126,10 +1121,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
                           alt="Preview" 
                           className="w-full h-full object-cover"
                           referrerPolicy="no-referrer"
-                          onError={(e) => {
-                            const target = e.target as HTMLImageElement;
-                            target.src = "https://images.unsplash.com/photo-1495020689067-958852a7765e?auto=format&fit=crop&q=100&w=800";
-                          }}
+                          onError={imgFallback(800)}
                         />
                       </div>
                     </div>

@@ -1469,6 +1469,22 @@ app.use("/api", (req, res) => {
   res.status(404).json({ error: "Not found" });
 });
 
+// Pictures the seeded articles used before the image refresh. A seeded article
+// that still shows one of these is moved to its new picture; an image an admin
+// chose is never touched.
+const LEGACY_SEED_IMAGES: Record<string, string> = {
+  "art-1": "https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?auto=format&fit=crop&q=80&w=1200&h=800",
+  "art-2": "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=80&w=1200&h=800",
+  "art-3": "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&q=80&w=1200&h=800",
+  "art-4": "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&q=80&w=1200&h=800",
+  "art-5": "https://images.unsplash.com/photo-1461360370896-922624d12aa1?auto=format&fit=crop&q=80&w=1200&h=800",
+  "art-6": "https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&q=80&w=1200&h=800",
+  "art-7": "https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&q=80&w=1200&h=800",
+  "art-8": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=1200&h=800",
+  "art-9": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&q=80&w=1200&h=800",
+  "art-10": "https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&q=80&w=1200&h=800",
+};
+
 async function seedContent() {
   await initializeFirebase();
   if (!db) {
@@ -1491,7 +1507,7 @@ async function seedContent() {
         body_ru: "Экономика Узбекистана в последние годы вступила в фазу интенсивного развития. В рамках новой стратегии особое внимание уделяется процессам приватизации, привлечению иностранных инвестиций и повышению экспортного потенциала. Согласно анализу, доля частного сектора в ВВП достигнет 75%. Это позволит существенно снизить уровень безработицы.",
         body_en: "Uzbekistan's economy has entered a phase of rapid development in recent years. Within the framework of the new strategy, special attention is paid to privatization processes, attracting foreign investment and increasing export potential. According to analyses, the private sector's share in GDP is expected to reach 75%, allowing reduction of unemployment and rise of welfare.",
         author: "Tahqiq Tahlilchisi",
-        image_url: "https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1494412574643-ff11b0a5c1c3?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -1508,7 +1524,7 @@ async function seedContent() {
         body_ru: "Цифровые технологии — важнейший инструмент повышения эффективности государственного управления. Узбекистан укрепляет свой цифровой суверенитет, усиливая кибербезопасность, защищая национальные базы данных и упрощая электронные услуги. Количество услуг через My.gov.uz уже превысило 500.",
         body_en: "Digital technologies are the most crucial instrument for improving state management efficiency. Uzbekistan is strengthening its digital sovereignty by reinforcing cybersecurity, protecting national databases, and simplifying electronic service delivery. The number of services provided via My.gov.uz has already exceeded 500.",
         author: "Prof. Dilshodbek Karimov",
-        image_url: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -1525,7 +1541,7 @@ async function seedContent() {
         body_ru: "Центральная Азия сегодня находится на перекрестке международных интересов. Процессы интеграции открывают новые возможности во внешней политике. Сбалансированный многовекторный диалог способствует устойчивости региона со всеми мировыми центрами силы.",
         body_en: "Today, Central Asia has become an important junction in international relations. Integration processes between the region's nations are opening a new chapter in foreign policy. A multivector balanced relationship serves as the core foundation for regional stability with global trade routes.",
         author: "Farhod Ergashev",
-        image_url: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -1542,7 +1558,7 @@ async function seedContent() {
         body_ru: "Речь — это не просто набор слов, а инструмент политической воли. В данном анализе подробно исследуются скрытые смыслы, риторические вопросы и способы убеждения аудитории лидерами государств. Раскрываются лингвистические приемы формирования общественного мнения.",
         body_en: "A speech is not merely a collection of words; it is a political will and an ideological instrument. In this research, hidden meanings, rhetorical questions, and audience persuasion methodologies of key public speeches are thoroughly examined.",
         author: "Dildora Tojiyeva",
-        image_url: "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -1559,7 +1575,7 @@ async function seedContent() {
         body_ru: "Великий шелковый путь был не только торговым маршрутом, но и колыбелью обмена идеями, религиями и культурами. Сегодня это наследие возрождается в рамках новых экономических коридоров. Уроки прошлого помогают выстраивать долгосрочное взаимовыгодное партнерство.",
         body_en: "The Great Silk Road was not only a trading route but a crucible for ideas, cultures, and diplomatic exchanges. Today, this legacy is revived in modern economic corridors. Historical interactions teach the values of mutual trust and cultural understanding.",
         author: "Tarix fanlari doktori Jasur Alimov",
-        image_url: "https://images.unsplash.com/photo-1461360370896-922624d12aa1?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1547234935-80c7145ec969?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -1576,7 +1592,7 @@ async function seedContent() {
         body_ru: "Процессы глобализации принесли бесконечный поток информации, но также создали риски для культурной уникальности. Национальные ценности, родной язык и историческая память служат главными щитами общества.",
         body_en: "Globalizing streams open unlimited horizons, yet trigger risks of identity erosion. Safeguarding our national heritage, mother tongue, and fundamental values constitutes the supreme goal for successive generations.",
         author: "Nodira Mansurova",
-        image_url: "https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1589519160732-57fc498494f8?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -1593,7 +1609,7 @@ async function seedContent() {
         body_ru: "Каждое слово, метафора и жест на саммитах тщательно планируются. Эффективная внешнеполитическая риторика напрямую влияет на инвестиционную привлекательность и доверие со стороны глобального сообщества.",
         body_en: "Every metaphor, word choice, and gesture at high-level summits is thoroughly framed. Expressive and clear diplomatic rhetoric plays an immediate role in defining a positive state reputation and soft power globally.",
         author: "Dildora Tojiyeva",
-        image_url: "https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -1610,7 +1626,7 @@ async function seedContent() {
         body_ru: "Дефицит пресной воды становится ключевым вызовом для нашего региона. Интегрированное управление ресурсами и внедрение водосберегающих технологий требуют коллективной стратегии и экологической солидарности.",
         body_en: "Freshwater deficit constitutes a crucial ecological and geopolitical challenge for Central Asia. Transboundary integrated water management and collaborative green projects are foundational for long-term regional security.",
         author: "Farhod Ergashev",
-        image_url: "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -1627,7 +1643,7 @@ async function seedContent() {
         body_ru: "Алгоритмы ИИ способны оптимизировать госуслуги и искоренять коррупционные риски. При этом на передний план выходят вопросы защиты персональных данных граждан и построение устойчивых систем кибербезопасности.",
         body_en: "AI and automation streamline administrative services and mitigate human bias. However, establishing comprehensive cyberguards, strict ethical boundaries, and privacy protection laws remains highly mandatory.",
         author: "Prof. Dilshodbek Karimov",
-        image_url: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -1644,7 +1660,7 @@ async function seedContent() {
         body_ru: "Независимая пресса — фундамент демократического государства. Освещение острых социальных и экономических вопросов средствами массовой информации помогает вовремя реагировать на запросы граждан.",
         body_en: "A free and robust public media landscape defines a resilient democratic society. Exposing systematic errors and citizen complaints through media channels serves as a vital feedback loop for structural modernizations.",
         author: "Nodira Mansurova",
-        image_url: "https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1523995462485-3d171b5c8fa9?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       }
     ];
@@ -1655,7 +1671,14 @@ async function seedContent() {
       // Only create missing articles. Overwriting on every server start used to
       // reset publication dates and wipe admin edits.
       const existing = await getDoc(itemDoc);
-      if (existing.exists()) continue;
+      if (existing.exists()) {
+        const current = existing.data()?.image_url;
+        if (current && current === LEGACY_SEED_IMAGES[item.id] && item.image_url !== current) {
+          await updateDoc(itemDoc, { image_url: item.image_url });
+          console.log(`Refreshed image of seeded article: ${item.id}`);
+        }
+        continue;
+      }
       console.log(`Seeding missing article: ${item.id}`);
       await setDoc(itemDoc, {
         ...item,

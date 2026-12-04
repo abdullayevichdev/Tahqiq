@@ -9,86 +9,87 @@ import { PageWrapper } from '../components/PageWrapper';
 import { db, collection, query, orderBy, onSnapshot } from '../lib/firebase';
 import { toast } from 'react-hot-toast';
 import { FALLBACK_ARTICLES } from '../fallbackData';
+import { PHOTO, articleImage, imgFallback, unsplash } from '../images';
 
 const HERO_SLIDES = [
   {
-    url: "https://ocdn.eu/pulscms/MDA_/c0f86d8a05ce95338e9d0dcbf6edb30c.jpg",
+    url: unsplash(PHOTO.parliamentHemicycle, 1600),
     label: {
-      uz: "Siyosiy muzokaralar va strategik sheriklik",
-      ru: "Политические переговоры и стратегическое партнерство",
-      en: "Political Negotiations & Strategic Partnership"
+      uz: "Parlament demokratiyasi va davlat boshqaruvi",
+      ru: "Парламентская демократия и госуправление",
+      en: "Parliamentary Democracy & Governance"
     }
   },
   {
-    url: "https://web-cdnprod.aa.com.tr/uploads/Contents/2019/06/25/thumbs_b_c_4e9669b72237c970af4604c0a40a80c7.jpg?v=200706",
+    url: unsplash(PHOTO.worldMap, 1600),
     label: {
-      uz: "Xalqaro diplomatik muloqot va hamkorlik",
-      ru: "Международный дипломатический диалог и сотрудничество",
-      en: "International Diplomatic Dialogue & Cooperation"
+      uz: "Geosiyosat va xalqaro munosabatlar",
+      ru: "Геополитика и международные отношения",
+      en: "Geopolitics & International Relations"
     }
   },
   {
-    url: "https://www.christianitytoday.com/wp-content/uploads/2023/02/133493.jpg?w=1920",
+    url: unsplash(PHOTO.conferenceHall, 1600),
     label: {
-      uz: "Demokratik institutlar va davlat boshqaruvi",
-      ru: "Демократические институты и госуправление",
-      en: "Democratic Institutions & Governance"
+      uz: "Xalqaro konferensiyalar va ekspertlar muloqoti",
+      ru: "Международные конференции и экспертный диалог",
+      en: "International Conferences & Expert Dialogue"
     }
   },
   {
-    url: "https://res.cloudinary.com/ewtn/image/upload/c_fill,w_3840,h_2160,g_auto/f_auto/q_80/v1/images/European_Parliament_Brussels_plenary_sessions_hemicycle.jpg?_a=BAVMn6E70",
+    url: unsplash(PHOTO.earthFromSpace, 1600),
     label: {
-      uz: "Yevropa Parlamenti plenar majlisi",
-      ru: "Пленарное заседание Европейского парламента",
-      en: "European Parliament Plenary Session"
+      uz: "Global xavfsizlik va strategik tahlil",
+      ru: "Глобальная безопасность и стратегический анализ",
+      en: "Global Security & Strategic Analysis"
     }
   },
   {
-    url: "https://www.churchtimes.co.uk/media/5705901/3dtr4wd.jpg?width=1000",
+    url: unsplash(PHOTO.microphone, 1600),
     label: {
-      uz: "Global xavfsizlik va xalqaro huquq munozaralari",
-      ru: "Дебаты по глобальной безопасности и международному праву",
-      en: "Global Security & International Law Debates"
+      uz: "Siyosiy nutqlar va jamoatchilik muloqoti",
+      ru: "Политические речи и публичный дискурс",
+      en: "Political Speeches & Public Discourse"
     }
   },
   {
-    url: "https://www.thegef.org/sites/default/files/styles/main_image_content_width/public/2022-03/unep_unea5_meeting.jpg?h=8a2261bd&itok=iJFVTAwx",
+    url: unsplash(PHOTO.silkRoadDesert, 1600),
     label: {
-      uz: "BMT Atrof-muhit bo'yicha Assambleyasi majlisi",
-      ru: "Сессия Ассамблеи ООН по окружающей среде",
-      en: "UN Environment Assembly Session"
+      uz: "Buyuk Ipak yo‘li merosi va Markaziy Osiyo",
+      ru: "Наследие Великого шёлкового пути и Центральная Азия",
+      en: "Silk Road Legacy & Central Asia"
     }
   },
   {
-    url: "https://azertag.az/files/galleryphoto/2026/1/1200x630/17729094201014443341_1200x630.jpg",
+    url: unsplash(PHOTO.cargoPort, 1600),
     label: {
-      uz: "Yuqori darajadagi xalqaro tahliliy sammit",
-      ru: "Международный аналитический саммит высокого уровня",
-      en: "High-Level International Analytical Summit"
+      uz: "Iqtisodiyot, savdo va transport aloqalari",
+      ru: "Экономика, торговля и транспортная связанность",
+      en: "Economy, Trade & Connectivity"
     }
   },
   {
-    url: "https://azertag.az/files/2026/1/1200x630/17751257016182521861_1200x630.jpg?v=69ce6298f0624",
+    url: unsplash(PHOTO.parliamentChamber, 1600),
     label: {
-      uz: "Ko'p tomonlama diplomatiya va geosiyosiy tahlil",
-      ru: "Многосторонняя дипломатия и геополитический анализ",
-      en: "Multilateral Diplomacy & Geopolitical Analysis"
+      uz: "Qonunchilik institutlari va huquqiy islohotlar",
+      ru: "Законодательные институты и правовые реформы",
+      en: "Legislative Institutions & Legal Reform"
     }
   },
   {
-    url: "https://www.orfonline.org/public/uploads/posts/image/1764772180_img-12th-OTS-summit-gabala.jpg",
+    url: unsplash(PHOTO.classicLibrary, 1600),
     label: {
-      uz: "Turkiy Davlatlar Tashkiloti Oliy Sammiti",
-      ru: "Саммит Организации Тюркских Государств",
-      en: "Summit of the Organisation of Turkic States"
+      uz: "Tarixiy tadqiqotlar va diplomatik meros",
+      ru: "Исторические исследования и дипломатическое наследие",
+      en: "Historical Research & Diplomatic Heritage"
     }
   },
   {
-    url: "https://moderndiplomacy.eu/wp-content/uploads/2023/11/Turkic-States.jpg",
+    url: unsplash(PHOTO.newspapers, 1600),
     label: {
-      uz: "Turkiy dunyo hamkorlik forumi va strategik ittifoq",
-      ru: "Форум сотрудничества тюркского мира и стратегический альянс",
-      en: "Turkic World Cooperation Forum & Strategic Alliance"
+      uz: "Mustaqil media va tahliliy jurnalistika",
+      ru: "Независимые СМИ и аналитическая журналистика",
+      en: "Independent Media & Analytical Journalism"
     }
   }
 ];
@@ -165,32 +166,7 @@ export const Home: React.FC<HomeProps> = ({ user }) => {
     return item.excerpt_en || item.excerpt_uz || item.excerpt_ru || '';
   };
 
-  const getImageUrl = (item: ContentItem) => {
-    if (item.image_url) {
-      if (item.image_url.includes('unsplash.com')) {
-        // Force high resolution and webp format for Unsplash URLs
-        if (!item.image_url.includes('auto=format')) {
-          return `${item.image_url}&auto=format&fit=crop&q=100&w=1200`;
-        }
-      }
-      return item.image_url;
-    }
-    // High-resolution default fallback matching category of the content
-    switch (item.category) {
-      case 'uzbekistan':
-        return 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&q=100&w=1200';
-      case 'global':
-        return 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&q=100&w=1200';
-      case 'speech':
-        return 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&q=100&w=1200';
-      case 'historical':
-        return 'https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?auto=format&fit=crop&q=100&w=1200';
-      case 'opinion':
-        return 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&q=100&w=1200';
-      default:
-        return 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&q=100&w=1200';
-    }
-  };
+  const getImageUrl = (item: ContentItem) => articleImage(item, 1200);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-navy"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gold"></div></div>;
 
@@ -406,10 +382,7 @@ export const Home: React.FC<HomeProps> = ({ user }) => {
                         alt={getTitle(uzbPolitics[0])} 
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-[1.5s] ease-out" 
                         referrerPolicy="no-referrer"
-                        onError={(e) => {
-                          const target = e.target as HTMLImageElement;
-                          target.src = "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&q=100&w=1200";
-                        }}
+                        onError={imgFallback(1200)}
                       />
                     </div>
                     <div className="md:col-span-7 flex flex-col justify-between h-full py-1 text-left">
@@ -449,10 +422,7 @@ export const Home: React.FC<HomeProps> = ({ user }) => {
                               alt={getTitle(item)} 
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-[1.5s] ease-out" 
                               referrerPolicy="no-referrer"
-                              onError={(e) => {
-                                const target = e.target as HTMLImageElement;
-                                target.src = "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&q=100&w=800";
-                              }}
+                              onError={imgFallback(800)}
                             />
                           </div>
                           <h3 className="text-base sm:text-lg font-serif font-bold text-navy dark:text-white mb-2.5 group-hover:text-gold transition-colors leading-tight">
@@ -506,7 +476,7 @@ export const Home: React.FC<HomeProps> = ({ user }) => {
               <div className="md:col-span-7">
                 <a href="https://youtube.com/@TAHQIQ_OFFICIAL" target="_blank" rel="noreferrer" className="relative aspect-video rounded-xl overflow-hidden group/vid block shadow-2xl">
                   <img 
-                    src="https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&q=80&w=800&h=450" 
+                    src={unsplash(PHOTO.keynoteTalk, 800, 450)} 
                     alt="Video Preview" 
                     className="w-full h-full object-cover group-hover/vid:scale-[1.03] transition-transform duration-[2s] opacity-95 dark:opacity-80" 
                     referrerPolicy="no-referrer" 
@@ -562,10 +532,7 @@ export const Home: React.FC<HomeProps> = ({ user }) => {
                         alt={getTitle(globalPolitics[0])} 
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000" 
                         referrerPolicy="no-referrer"
-                        onError={(e) => {
-                          const target = e.target as HTMLImageElement;
-                          target.src = "https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&q=100&w=1200";
-                        }}
+                        onError={imgFallback(1200)}
                       />
                     </div>
                     <div className="md:col-span-7 flex flex-col justify-between h-full py-1 text-left">
@@ -604,10 +571,7 @@ export const Home: React.FC<HomeProps> = ({ user }) => {
                               alt={getTitle(item)} 
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000" 
                               referrerPolicy="no-referrer"
-                              onError={(e) => {
-                                const target = e.target as HTMLImageElement;
-                                target.src = "https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&q=100&w=800";
-                              }}
+                              onError={imgFallback(800)}
                             />
                           </div>
                           <span className="text-[8px] font-bold uppercase tracking-[0.2em] text-gold mb-1.5 block">{t('common.international_relations')}</span>
@@ -666,10 +630,7 @@ export const Home: React.FC<HomeProps> = ({ user }) => {
                         alt={getTitle(historicalAnalysis[0])} 
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000" 
                         referrerPolicy="no-referrer"
-                        onError={(e) => {
-                          const target = e.target as HTMLImageElement;
-                          target.src = "https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?auto=format&fit=crop&q=100&w=1200";
-                        }}
+                        onError={imgFallback(1200)}
                       />
                     </div>
                     <div className="md:col-span-7 flex flex-col justify-between h-full py-1 text-left">
@@ -708,10 +669,7 @@ export const Home: React.FC<HomeProps> = ({ user }) => {
                             alt={getTitle(item)} 
                             className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000" 
                             referrerPolicy="no-referrer"
-                            onError={(e) => {
-                              const target = e.target as HTMLImageElement;
-                              target.src = "https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?auto=format&fit=crop&q=100&w=600";
-                            }}
+                            onError={imgFallback(600)}
                           />
                         </div>
                         <h3 className="text-xs sm:text-sm font-serif font-bold text-navy dark:text-white mb-1 group-hover:text-gold transition-colors leading-tight line-clamp-2 uppercase tracking-tight">

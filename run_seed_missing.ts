@@ -24,7 +24,7 @@ async function seedMissingOnly() {
         body_ru: "Речь — это не просто набор слов, а инструмент политической воли. В данном анализе подробно исследуются скрытые смыслы, риторические вопросы и способы убеждения аудитории лидерами государств. Раскрываются лингвистические приемы формирования общественного мнения.",
         body_en: "A speech is not merely a collection of words; it is a political will and an ideological instrument. In this research, hidden meanings, rhetorical questions, and audience persuasion methodologies of key public speeches are thoroughly examined.",
         author: "Dildora Tojiyeva",
-        image_url: "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -41,7 +41,7 @@ async function seedMissingOnly() {
         body_ru: "Великий шелковый путь был не только торговым маршрутом, но и колыбелью обмена идеями, религиями и культурами. Сегодня это наследие возрождается в рамках новых экономических коридоров. Уроки прошлого помогают выстраивать долгосрочное взаимовыгодное партнерство.",
         body_en: "The Great Silk Road was not only a trading route but a crucible for ideas, cultures, and diplomatic exchanges. Today, this legacy is revived in modern economic corridors. Historical interactions teach the values of mutual trust and cultural understanding.",
         author: "Tarix fanlari doktori Jasur Alimov",
-        image_url: "https://images.unsplash.com/photo-1461360370896-922624d12aa1?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1547234935-80c7145ec969?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -58,7 +58,7 @@ async function seedMissingOnly() {
         body_ru: "Процессы глобализации принесли бесконечный поток информации, но также создали риски для культурной уникальности. Национальные ценности, родной язык и историческая память служат главными щитами общества.",
         body_en: "Globalizing streams open unlimited horizons, yet trigger risks of identity erosion. Safeguarding our national heritage, mother tongue, and fundamental values constitutes the supreme goal for successive generations.",
         author: "Nodira Mansurova",
-        image_url: "https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1589519160732-57fc498494f8?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -75,7 +75,7 @@ async function seedMissingOnly() {
         body_ru: "Каждое слово, метафора и жест на саммитах тщательно планируются. Эффективная внешнеполитическая риторика напрямую влияет на инвестиционную привлекательность и доверие со стороны глобального сообщества.",
         body_en: "Every metaphor, word choice, and gesture at high-level summits is thoroughly framed. Expressive and clear diplomatic rhetoric plays an immediate role in defining a positive state reputation and soft power globally.",
         author: "Dildora Tojiyeva",
-        image_url: "https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -92,7 +92,7 @@ async function seedMissingOnly() {
         body_ru: "Дефицит пресной воды становится ключевым вызовом для нашего региона. Интегрированное управление ресурсами и внедрение водосберегающих технологий требуют коллективной стратегии и экологической солидарности.",
         body_en: "Freshwater deficit constitutes a crucial ecological and geopolitical challenge for Central Asia. Transboundary integrated water management and collaborative green projects are foundational for long-term regional security.",
         author: "Farhod Ergashev",
-        image_url: "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -109,7 +109,7 @@ async function seedMissingOnly() {
         body_ru: "Алгоритмы ИИ способны оптимизировать госуслуги и искоренять коррупционные риски. При этом на передний план выходят вопросы защиты персональных данных граждан и построение устойчивых систем кибербезопасности.",
         body_en: "AI and automation streamline administrative services and mitigate human bias. However, establishing comprehensive cyberguards, strict ethical boundaries, and privacy protection laws remains highly mandatory.",
         author: "Prof. Dilshodbek Karimov",
-        image_url: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       },
       {
@@ -126,7 +126,7 @@ async function seedMissingOnly() {
         body_ru: "Независимая пресса — фундамент демократического государства. Освещение острых социальных и экономических вопросов средствами массовой информации помогает вовремя реагировать на запросы граждан.",
         body_en: "A free and robust public media landscape defines a resilient democratic society. Exposing systematic errors and citizen complaints through media channels serves as a vital feedback loop for structural modernizations.",
         author: "Nodira Mansurova",
-        image_url: "https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&q=80&w=1200&h=800",
+        image_url: "https://images.unsplash.com/photo-1523995462485-3d171b5c8fa9?auto=format&fit=crop&q=80&w=1600",
         is_admin_added: true
       }
     ];
