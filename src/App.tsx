@@ -19,7 +19,6 @@ import { SubmitArticle } from './pages/SubmitArticle';
 import { Privacy } from './pages/Privacy';
 import { Terms } from './pages/Terms';
 import { User } from './types';
-import { logOut } from './lib/firebase';
 import { apiFetch, setAuthToken } from './lib/api';
 import { useSwipeNavigation } from './hooks/useSwipeNavigation';
 
@@ -113,11 +112,6 @@ export default function App() {
       await apiFetch('/api/auth/logout', { method: 'POST' });
     } catch (e) {
       console.error('Server logout error:', e);
-    }
-    try {
-      await logOut();
-    } catch (e) {
-      console.error('Firebase sign-out error:', e);
     }
     setAuthToken(null);
     setUser(null);

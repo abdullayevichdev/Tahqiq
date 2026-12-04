@@ -28,3 +28,12 @@ export const apiFetch = (input: string, init: RequestInit = {}) => {
   }
   return fetch(input, { ...init, headers, credentials: 'include' });
 };
+
+/** Avatar text: the first letter of a name, or the last two digits of a phone number. */
+export const avatarText = (name?: string | null): string => {
+  const value = (name || '').trim();
+  const letter = value.match(/\p{L}/u);
+  if (letter) return letter[0].toUpperCase();
+  const digits = value.replace(/\D/g, '');
+  return digits ? digits.slice(-2) : 'U';
+};

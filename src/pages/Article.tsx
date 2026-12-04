@@ -6,7 +6,6 @@ import { motion } from 'motion/react';
 import { User as UserIcon, Lock, Calendar, Share2, Bookmark } from 'lucide-react';
 import { ContentItem, User } from '../types';
 import { PageWrapper } from '../components/PageWrapper';
-import { db, doc, onSnapshot } from '../lib/firebase';
 import { AuthModal } from '../components/AuthModal';
 import { FALLBACK_ARTICLES } from '../fallbackData';
 import { apiFetch } from '../lib/api';
@@ -30,39 +29,26 @@ export const Article: React.FC<ArticleProps> = ({ user }) => {
     if (!id) return;
     setItem(null);
 
-    if (!db) {
+    setLoading(true);
+    const controller = new AbortController();
+    const showFallback = () => {
       const fallback = FALLBACK_ARTICLES.find(f => f.id === id);
       if (fallback) setItem(fallback);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    const unsub = onSnapshot(doc(db, "content", id), (snap) => {
-      if (snap.exists()) {
-        const data = snap.data();
-        setItem({
-          id: snap.id,
-          ...data,
-          created_at: data.created_at?.toDate ? data.created_at.toDate().toISOString() : data.created_at || null
-        } as ContentItem);
-      } else {
-        const fallback = FALLBACK_ARTICLES.find(f => f.id === id);
-        if (fallback) {
-          setItem(fallback);
-        }
+    };
+    (async () => {
+      try {
+        const res = await fetch(`/api/content/${encodeURIComponent(id)}`, { signal: controller.signal });
+        if (res.ok) setItem(await res.json());
+        else showFallback();
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+        console.warn('Could not load the article, showing the starter copy:', err);
+        showFallback();
       }
       setLoading(false);
-    }, (err) => {
-      console.warn("Snapshot subscription failed, loading fallback detail:", err);
-      const fallback = FALLBACK_ARTICLES.find(f => f.id === id);
-      if (fallback) {
-        setItem(fallback);
-      }
-      setLoading(false);
-    });
+    })();
 
-    return () => unsub();
+    return () => controller.abort();
   }, [id]);
 
   useEffect(() => {

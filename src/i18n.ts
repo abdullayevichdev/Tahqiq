@@ -22,13 +22,10 @@ const resources = {
         login: 'Login',
         logout: 'Logout',
         register: 'Register',
-        gmail_only: "Google Gmail only",
         welcome_back: "Welcome Back",
         sign_in_desc: "Sign in to access exclusive content and analysis",
         register_title: "Welcome",
         register_desc: "Please enter your details to continue",
-        continue_google: "Continue with Google",
-        continue_apple: "Continue with Apple",
         terms_agree: "By continuing, you agree to our Terms of Service and Privacy Policy."
       },
       common: {

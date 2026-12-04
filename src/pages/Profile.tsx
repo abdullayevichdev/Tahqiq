@@ -5,7 +5,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { User, Calendar, Phone, Mail, Edit3, Shield, Clock, Bell, Check, Eye, Bookmark, FileText, CheckCircle, XCircle, LogOut } from 'lucide-react';
 import { User as UserType, Notification, ContentItem, ArticleSubmission } from '../types';
 import { PageWrapper } from '../components/PageWrapper';
-import { apiFetch } from '../lib/api';
+import { apiFetch, avatarText } from '../lib/api';
 
 interface ProfileProps {
   user: UserType | null;
@@ -116,7 +116,7 @@ export const Profile: React.FC<ProfileProps> = ({ user, onLogout }) => {
             
             <div className="relative shrink-0 z-10">
               <div className="w-24 h-24 sm:w-40 sm:h-40 rounded-full overflow-hidden border-4 border-white dark:border-[#141414] shadow-xl bg-gray-50 dark:bg-white/5 flex items-center justify-center text-3xl sm:text-4xl font-serif font-bold text-gold">
-                {(user.name || "?").charAt(0).toUpperCase()}
+                {avatarText(user.name)}
               </div>
             </div>
             

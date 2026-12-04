@@ -7,7 +7,7 @@ import autoTable from 'jspdf-autotable';
 import { useTranslation } from 'react-i18next';
 import { PageWrapper } from '../components/PageWrapper';
 import { ContentItem, ArticleSubmission, User as UserType } from '../types';
-import { apiFetch } from '../lib/api';
+import { apiFetch, setAuthToken, avatarText } from '../lib/api';
 import { articleImage, imgFallback } from '../images';
 
 const parseDate = (dateInput: any) => {
@@ -52,12 +52,13 @@ interface AdminUser {
 
 // How the account was created, for the "Type" column
 const accountType = (u: AdminUser): { label: string; className: string } => {
+  if (u.auth_provider === 'phone') return { label: 'Telefon', className: 'bg-amber-50 text-amber-800' };
   if (u.auth_provider === 'apple_form') return { label: 'Apple', className: 'bg-black text-white' };
   if (u.auth_provider === 'google.com') return { label: 'Google', className: 'bg-blue-50 text-blue-700' };
   if (u.username) return { label: 'Sayt orqali', className: 'bg-blue-100 text-blue-800' };
   return { label: 'Google/Apple', className: 'bg-gray-100 text-gray-800' };
 };
-const accountLogin = (u: AdminUser) => u.username || u.email || u.contact_email || '-';
+const accountLogin = (u: AdminUser) => u.phone || u.username || u.email || u.contact_email || '-';
 
 interface AdminActivity {
   id: number;
@@ -74,10 +75,37 @@ interface AdminActivity {
 export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  // Admin rights are decided by the server (verified Google/Apple email on the
-  // whitelist). The page only mirrors that decision; every /api/admin call is
-  // checked again on the server.
+  // Admin rights are decided by the server (an admin session is only issued
+  // for the correct ADMIN_PASSWORD). The page only mirrors that decision;
+  // every /api/admin call is checked again on the server.
   const isAuthenticated = user?.role === 'admin';
+  const [adminSigningIn, setAdminSigningIn] = useState(false);
+  const [adminLoginError, setAdminLoginError] = useState<string | null>(null);
+  const [adminPassword, setAdminPassword] = useState('');
+
+  // The admin password is checked on the server (ADMIN_PASSWORD env variable).
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminPassword) return;
+    setAdminSigningIn(true);
+    setAdminLoginError(null);
+    try {
+      const res = await apiFetch('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: adminPassword }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAdminLoginError(data.error || 'Sign-in failed.');
+        return;
+      }
+      setAdminPassword('');
+      if (data.token) setAuthToken(data.token);
+      // App reloads the current user when it receives this message
+      window.postMessage({ type: 'OAUTH_AUTH_SUCCESS' }, window.location.origin);
+    } catch {
+      setAdminLoginError('Network error. Please try again.');
+    } finally {
+      setAdminSigningIn(false);
+    }
+  };
 
   const [activeTab, setActiveTab] = useState<'users' | 'activity' | 'departed' | 'content' | 'newsletter' | 'messages' | 'submissions'>('users');
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -149,7 +177,15 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
     return () => clearInterval(timer);
   }, [isAuthenticated]);
 
-  const handleLogout = () => {
+  // Ends the admin session (a 12-hour token) instead of leaving it open
+  const handleLogout = async () => {
+    try {
+      await apiFetch('/api/admin/logout', { method: 'POST' });
+    } catch {
+      // ignore: the token is cleared locally anyway
+    }
+    setAuthToken(null);
+    window.postMessage({ type: 'OAUTH_AUTH_SUCCESS' }, window.location.origin);
     navigate('/');
   };
 
@@ -344,14 +380,35 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
             </div>
           </div>
           <h2 className="text-2xl font-serif font-bold text-navy mb-2">{t('admin.access')}</h2>
-          <p className="text-gray-500 mb-8 text-sm">
-            {user
-              ? 'This account does not have admin access. Sign in with an authorised admin Google account.'
-              : 'Please sign in with an authorised admin Google account to open the admin panel.'}
+          <p className="text-gray-500 mb-6 text-sm">
+            {user ? 'You are signed in as a reader. Enter the admin password to open the admin panel.' : 'Enter the admin password to open the admin panel.'}
           </p>
+          <form onSubmit={handleAdminLogin} className="text-left">
+            <label htmlFor="admin-password" className="block text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500 mb-2">Admin password</label>
+            <input
+              id="admin-password"
+              type="password"
+              autoComplete="current-password"
+              value={adminPassword}
+              onChange={e => setAdminPassword(e.target.value)}
+              disabled={adminSigningIn}
+              autoFocus
+              className="w-full px-4 py-3 mb-4 border-2 border-gray-100 bg-gray-50 rounded outline-none focus:border-gold text-navy"
+            />
+            {adminLoginError && (
+              <p role="alert" className="mb-4 p-3 rounded bg-red-50 border border-red-200 text-red-600 text-xs text-center">{adminLoginError}</p>
+            )}
+            <button
+              type="submit"
+              disabled={adminSigningIn || !adminPassword}
+              className="w-full bg-navy text-white py-4 mb-3 font-bold uppercase tracking-widest hover:bg-gold transition-colors duration-300 disabled:opacity-60"
+            >
+              {adminSigningIn ? 'Signing in…' : 'Sign in'}
+            </button>
+          </form>
           <button
             onClick={() => navigate('/')}
-            className="w-full bg-navy text-white py-4 font-bold uppercase tracking-widest hover:bg-gold transition-colors duration-300"
+            className="w-full border-2 border-navy/10 text-navy py-4 font-bold uppercase tracking-widest hover:border-gold transition-colors duration-300"
           >
             Back to home
           </button>
@@ -529,7 +586,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
                       <td className="px-6 py-4">
                         <div className="flex items-center space-x-3">
                           <div className="w-8 h-8 rounded-full bg-navy/10 dark:bg-gold/10 flex items-center justify-center text-navy dark:text-gold font-bold">
-                            {user.name?.charAt(0) || 'U'}
+                            {avatarText(user.name)}
                           </div>
                           <span className="font-medium text-sm text-navy dark:text-white">{user.name}</span>
                         </div>
@@ -633,7 +690,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
                       <td className="px-6 py-4">
                         <div className="flex items-center space-x-3">
                           <div className="w-8 h-8 rounded-full bg-navy/10 dark:bg-gold/10 flex items-center justify-center text-navy dark:text-gold font-bold">
-                            {user.name?.charAt(0) || 'U'}
+                            {avatarText(user.name)}
                           </div>
                           <span className="font-medium text-sm text-navy dark:text-white">{user.name}</span>
                         </div>
@@ -715,7 +772,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
                         <td className="px-6 py-4">
                           <div className="flex items-center space-x-3">
                             <div className="w-8 h-8 rounded-full bg-navy/10 dark:bg-gold/10 flex items-center justify-center text-navy dark:text-gold font-bold">
-                              {user.name?.charAt(0) || 'U'}
+                              {avatarText(user.name)}
                             </div>
                             <span className="font-medium text-sm text-navy dark:text-white">{user.name}</span>
                           </div>
@@ -827,7 +884,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
                           <td className="px-6 py-4">
                             <div className="flex items-center space-x-3">
                               <div className="w-8 h-8 rounded-full bg-gold/10 flex items-center justify-center text-gold font-bold">
-                                {sub.userName.charAt(0).toUpperCase()}
+                                {avatarText(sub.userName)}
                               </div>
                               <span className="font-medium text-sm text-navy dark:text-white">{sub.userName}</span>
                             </div>
@@ -1072,7 +1129,7 @@ export const Admin: React.FC<{ user: UserType | null }> = ({ user }) => {
             <div className="bg-navy p-6 flex justify-between items-center">
               <div className="flex items-center space-x-4">
                 <div className="w-10 h-10 bg-gold rounded-full flex items-center justify-center text-navy font-bold">
-                  {selectedSubmission.userName.charAt(0).toUpperCase()}
+                  {avatarText(selectedSubmission.userName)}
                 </div>
                 <div>
                   <h3 className="text-white font-bold uppercase tracking-widest text-sm">{selectedSubmission.userName}'s article</h3>
