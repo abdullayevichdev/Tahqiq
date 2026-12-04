@@ -12,6 +12,7 @@ Saytni Vercel orqali deploy qilish uchun quyidagi qadamlarni bajaring:
 
     *   `JWT_SECRET`: **MAXFIY**, uzun tasodifiy satr. Masalan: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. Unga `VITE_` prefiksini qo'ymang.
     *   `FIREBASE_SERVICE_ACCOUNT`: **MAXFIY**. Firebase Console → Project settings → Service accounts → *Generate new private key*. Yuklab olingan JSON faylning butun matnini bitta qatorda (yoki base64 qilib) kiriting. Server ma'lumotlar bazasi bilan faqat shu kalit orqali ishlaydi.
+    *   `TELEGRAM_BOT_TOKEN` va `TELEGRAM_CHAT_ID`: yangi ro'yxatdan o'tganlar haqida xabar boradigan Telegram bot. Bot @BotFather orqali yaratiladi; botga biror xabar yozib, `https://api.telegram.org/bot<TOKEN>/getUpdates` sahifasidan `chat.id` ni oling (bir nechta bo'lsa vergul bilan).
     *   `VITE_FIREBASE_API_KEY`
     *   `VITE_FIREBASE_AUTH_DOMAIN`
     *   `VITE_FIREBASE_PROJECT_ID`
@@ -42,6 +43,15 @@ Agar loyihani VPS serverga (Ubuntu/Debian) joylashtirmoqchi bo'lsangiz:
 5.  `npm run build` orqali loyihani build qiling.
 6.  `pm2 start npm --name "tahqiq" -- run start` orqali serverni ishga tushiring.
 7.  Nginx oraqli 3000 portni `tahqiq.uz` domeniga yo'naltiring.
+
+## Kirish (ro'yxatdan o'tish) tizimi
+
+*   **Apple orqali**: foydalanuvchi ism, familiya, telefon raqam, ixtiyoriy Google/Apple email va 4 xonali PIN kiritadi.
+*   **Google orqali**: Google oynasidan keyin xuddi shunday telefon raqam va 4 xonali PIN so'raladi (ism-familiya Google'dan to'ldiriladi).
+*   Keyingi safar har ikkala foydalanuvchi ham **telefon raqam + PIN** bilan kiradi. Akkaunt telefon raqam bo'yicha aniqlanadi.
+*   PIN 5 marta noto'g'ri kiritilsa akkaunt 15 daqiqaga bloklanadi (har keyingi blok ikki baravar uzayadi, ko'pi bilan 24 soat) va Telegram'ga ogohlantirish boradi.
+*   Har bir yangi ro'yxatdan o'tish Telegram botga va admin paneldagi "User Management" / "Activity Logs" bo'limlariga tushadi.
+*   Admin huquqi faqat **Google orqali** kirganda beriladi (telefon + PIN bilan kirganda admin panel ochilmaydi).
 
 ## Admin panel
 
