@@ -6,6 +6,7 @@ import { Globe, User, LogOut, Menu, X, Sun, Moon, Lock, Loader2, Search, Instagr
 import { motion, AnimatePresence } from 'motion/react';
 import { User as UserType, ContentItem } from '../types';
 import { AuthModal } from './AuthModal';
+import { avatarText } from '../lib/api';
 import { articleImage, imgFallback } from '../images';
 
 interface HeaderProps {
@@ -185,7 +186,7 @@ export const Header: React.FC<HeaderProps> = ({ user, onLogout, onLoginSuccess }
               </div>
               <Link to="/profile" className="relative group">
                 <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-gold/20 shadow-xl group-hover:border-gold transition-all duration-300 cursor-pointer flex items-center justify-center bg-navy dark:bg-gold text-white dark:text-navy font-bold">
-                  {user.name.charAt(0).toUpperCase()}
+                  {avatarText(user.name)}
                 </div>
               </Link>
             </div>
@@ -406,7 +407,7 @@ export const Header: React.FC<HeaderProps> = ({ user, onLogout, onLoginSuccess }
                   <div className="space-y-6">
                     <div className="flex items-center space-x-5 p-6 bg-navy/5 dark:bg-gold/5 rounded-3xl border border-navy/5 dark:border-gold/10 shadow-sm">
                       <div className="w-16 h-16 rounded-full bg-navy dark:bg-gold flex items-center justify-center text-white dark:text-navy font-serif font-black text-2xl shadow-xl border-4 border-white dark:border-dark-bg">
-                        {user.name.charAt(0).toUpperCase()}
+                        {avatarText(user.name)}
                       </div>
                       <div className="flex-grow">
                         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold/60 dark:text-gold/40 mb-1.5 flex items-center">

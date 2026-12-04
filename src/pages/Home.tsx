@@ -6,7 +6,6 @@ import { Helmet } from 'react-helmet-async';
 import { ArrowRight, Youtube, BookOpen, MessageSquare, Lock } from 'lucide-react';
 import { ContentItem, User } from '../types';
 import { PageWrapper } from '../components/PageWrapper';
-import { db, collection, query, orderBy, onSnapshot } from '../lib/firebase';
 import { toast } from 'react-hot-toast';
 import { FALLBACK_ARTICLES } from '../fallbackData';
 import { PHOTO, articleImage, imgFallback, unsplash } from '../images';
@@ -115,47 +114,27 @@ export const Home: React.FC<HomeProps> = ({ user }) => {
   }, []);
 
   useEffect(() => {
-    if (!db) {
-      setContent(FALLBACK_ARTICLES);
-      setLoading(false);
-      return;
-    }
-
-    // Set up real-time listener for content
-    const contentRef = collection(db, 'content');
-    const q = query(contentRef, orderBy('created_at', 'desc'));
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const items: ContentItem[] = [];
-      snapshot.forEach((doc) => {
-        const data = doc.data();
-        items.push({
-          id: doc.id,
-          ...data,
-          // Ensure created_at is a string ISO date for the UI
-          created_at: data.created_at?.toDate ? data.created_at.toDate().toISOString() : data.created_at || new Date().toISOString()
-        } as ContentItem);
-      });
-
-      // Merge and prioritize Firestore, append fallbacks if missing
+    // Articles come from the server (Supabase). The built-in starter articles
+    // fill in anything missing, so the page is never empty.
+    const controller = new AbortController();
+    (async () => {
+      let items: ContentItem[] = [];
+      try {
+        const res = await fetch('/api/content', { signal: controller.signal });
+        if (res.ok) items = await res.json();
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+        console.warn('Could not load articles, showing the starter set:', err);
+      }
       const merged = [...items];
       FALLBACK_ARTICLES.forEach(fallback => {
-        if (!merged.some(m => m.id === fallback.id)) {
-          merged.push(fallback);
-        }
+        if (!merged.some(m => m.id === fallback.id)) merged.push(fallback);
       });
-
       setContent(merged);
       setLoading(false);
       setError(null);
-    }, (err) => {
-      console.warn("Content snapshot error, utilizing fallback dataset:", err);
-      setContent(FALLBACK_ARTICLES);
-      setLoading(false);
-      setError(null); // Managed gracefully
-    });
-
-    return () => unsubscribe();
+    })();
+    return () => controller.abort();
   }, []);
 
   const getTitle = (item: ContentItem) => {
@@ -183,13 +162,6 @@ export const Home: React.FC<HomeProps> = ({ user }) => {
             >
               Qayta urinish
             </button>
-            <a 
-              href="/api/debug-firebase" 
-              target="_blank" 
-              className="text-xs underline opacity-50 hover:opacity-100"
-            >
-              Server Debug Ma'lumotlarini ko'rish
-            </a>
           </div>
         </div>
       </div>

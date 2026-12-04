@@ -17,7 +17,6 @@ export default defineConfig({
         // Split big vendor libraries out of the main bundle so pages load faster
         manualChunks: {
           react: ['react', 'react-dom', 'react-router-dom'],
-          firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
           motion: ['motion/react'],
         },
       },
